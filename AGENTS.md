@@ -22,6 +22,7 @@ npm run lint                         # prettier --check . && lunte  (= CI)
 npm run format                       # prettier --write . && lunte --fix
 npm run package                      # → out/HelloPear-<platform>-<arch>/
 npm run make                         # → installers in out/make/
+npm run spike                        # PearFeed 3-peer replication check (Bare, local testnet; -- --public for real DHT)
 ```
 
 `start`/`package`/`make` all fail at the forge gate until `package.json#upgrade`
