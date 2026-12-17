@@ -1,8 +1,27 @@
-> **PearFeed** is a peer-to-peer content distribution app built on Holepunch's
+# Pear2Pear
+
+**Sharing is pearing 🍐**
+
+Publish once. Let your community carry it forward.
+
+Pear2Pear is a peer-to-peer content distribution app for communities, classrooms and
+teams. A publisher creates a channel and adds files; subscribers download them
+automatically, and every subscriber shares what it has, so content keeps spreading
+even after the publisher goes offline. No servers.
+
+```sh
+npm install
+npm start          # run the app (add -- --storage <dir> for a second instance)
+npm test           # backend end to end on a local test network
+npm run spike      # three-peer replication check
+```
+
+> Pear2Pear is built on Holepunch's
 > [hello-pear-electron](https://github.com/holepunchto/hello-pear-electron) template.
 > The template's git history is preserved in this repository, and its documentation
-> follows below. App identifiers still use the template's `HelloPear` names until a
-> coordinated rename.
+> follows below.
+
+---
 
 # hello-pear-electron <a name="hello-pear-electron"></a>
 

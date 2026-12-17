@@ -28,14 +28,14 @@ The code is small — read it for the wiring; below are only the non-obvious fac
   contracts). A missing entry only fails in a packaged build.
 - Pipe protocol = plain UTF-8 strings in FramedStream frames, matched by exact
   equality. Unknown →worker strings get `console.log`ged; unknown worker→ strings
-  are forwarded to the renderer. PearFeed adds one prefix, `pearfeed:` + JSON, in
+  are forwarded to the renderer. Pear2Pear adds one prefix, `pear2pear:` + JSON, in
   both directions; main forwards it untouched like any other string.
 - `pear:applyUpdate` is hardwired to `'/workers/main.js'`, lazily respawns a dead
   worker, and its promise has no reject/timeout — any failure = renderer hangs.
 - `sendToAll` broadcasts every worker channel to **all** windows; nothing restarts
   a crashed worker.
 - Per-platform storage dir is chosen in `getWorker()` (dev:
-  `<tmpdir>/pear/HelloPear`). Inside: `pear-runtime/corestore`,
+  `<tmpdir>/pear/Pear2Pear`). Inside: `pear-runtime/corestore`,
   `pear-runtime/next/<length>.<fork>/` (wiped on every updates-enabled launch),
   `app-storage/` (suggested `pear.storage` for app data).
 - **A stall is usually the network, not the code, and the two look identical.** An

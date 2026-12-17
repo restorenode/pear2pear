@@ -33,7 +33,7 @@ Seeding / replication:
 - Apps join the drive client-only and never seed — run dedicated `pear seed`ers.
 - In the upstream template `store.replicate` is registered **only when updates are
   enabled**, so app data would not replicate under the dev default `--no-updates`.
-  PearFeed has hoisted `swarm.on('connection', (c) => store.replicate(c))` out of
+  Pear2Pear has hoisted `swarm.on('connection', (c) => store.replicate(c))` out of
   the updates-gated block and joins each channel topic separately — only the
   updater-drive join stays gated behind `updates`. Keep it that way.
 
