@@ -1,9 +1,9 @@
 {
-  "name": "hello-pear-electron",
-  "productName": "HelloPear",
+  "name": "pear2pear",
+  "productName": "Pear2Pear",
   "version": "1.0.0",
   "upgrade": "pear://hm31jfu4mcd9s8sompsz6s3t9jkg3t7wij16nd87j15yrzm3a8dy",
-  "description": "",
+  "description": "Sharing is pearing 🍐 Peer-to-peer content distribution for communities, classrooms and teams.",
   "license": "",
   "author": "",
   "type": "commonjs",

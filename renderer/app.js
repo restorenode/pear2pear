@@ -2,7 +2,7 @@ const bridge = window.bridge
 const decoder = new TextDecoder('utf-8')
 
 const MAIN_WORKER = '/workers/main.js'
-const FEED_PREFIX = 'pearfeed:'
+const FEED_PREFIX = 'pear2pear:'
 
 const $ = (id) => document.getElementById(id)
 

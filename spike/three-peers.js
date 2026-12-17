@@ -20,10 +20,10 @@ const channel = require('../lib/channel')
 
 const PUBLIC = Bare.argv.includes('--public')
 const TIMEOUT = PUBLIC ? 120_000 : 30_000
-const ROOT = path.join(storage.ephemeral(), 'pearfeed-spike', String(Date.now()))
+const ROOT = path.join(storage.ephemeral(), 'pear2pear-spike', String(Date.now()))
 
 const FILES = {
-  '/lessons/01-welcome.md': Buffer.from('# Welcome to PearFeed\n\nNo servers were harmed.\n'),
+  '/lessons/01-welcome.md': Buffer.from('# Welcome to Pear2Pear\n\nNo servers were harmed.\n'),
   '/media/lecture.bin': pattern(4 * 1024 * 1024) // 4 MiB, spans many blocks
 }
 

@@ -16,7 +16,7 @@ const path = require('bare-path')
 const storage = require('bare-storage')
 const Feed = require('../lib/feed')
 
-const ROOT = path.join(storage.ephemeral(), 'pearfeed-test', String(Date.now()))
+const ROOT = path.join(storage.ephemeral(), 'pear2pear-test', String(Date.now()))
 const timer = setTimeout(() => fail('timed out'), 60_000)
 
 main().catch((err) => fail(err.stack || err.message))
@@ -32,7 +32,7 @@ async function main() {
 
   // 1. subscribe
   let student = await startPeer('student', bootstrap)
-  await student.feed.subscribe('pearfeed://' + key)
+  await student.feed.subscribe('pear2pear://' + key)
   await waitFor(student.feed, (c) => c.complete && c.files.length === 1, 'student got file 1')
   const text = await student.feed.read(key, '/files/welcome.md')
   assert(text.toString() === '# Welcome\n', 'student has the exact content')

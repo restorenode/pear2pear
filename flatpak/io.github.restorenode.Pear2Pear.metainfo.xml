@@ -4,23 +4,23 @@
 -->
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-  <id>com.pears.HelloPear</id>
+  <id>io.github.restorenode.Pear2Pear</id>
 
-  <name>HelloPear</name>
-  <summary>Integrating Pear into a hello world electron desktop app</summary>
+  <name>Pear2Pear</name>
+  <summary>Sharing is pearing 🍐</summary>
 
   <metadata_license>MIT</metadata_license>
-  <project_license>MIT</project_license>
+  <project_license>MIT</project_license> <!-- TODO: confirm once the upstream template license is clarified -->
 
-  <developer id="io.tether">
-    <name>Tether Data S.A. de C.V.</name>
+  <developer id="io.github.restorenode">
+    <name>restorenode</name>
   </developer>
 
   <content_rating type="oars-1.1"/>
 
-  <url type="homepage">https://github.com/holepunchto/hello-pear-electron</url>
-  <url type="help">https://github.com/holepunchto/hello-pear-electron/issues/new/choose</url>
-  <url type="bugtracker">https://github.com/holepunchto/hello-pear-electron/issues</url>
+  <url type="homepage">https://github.com/restorenode/pear2pear</url>
+  <url type="help">https://github.com/restorenode/pear2pear/issues/new/choose</url>
+  <url type="bugtracker">https://github.com/restorenode/pear2pear/issues</url>
 
   <releases>
     <release date="2026-06-29" version="1.0.0"/>
@@ -36,19 +36,19 @@
   </supports>
 
   <description>
-    <p>End-to-end boilerplate for embedding pear-runtime into Electron apps and deploying peer-to-peer application updates.</p>
+    <p>Peer-to-peer content distribution for communities, classrooms and teams. Publish once and let your community carry it forward.</p>
     <ul>
-      <li>Peer-to-Peer Over-the-Air updates with update-restart</li>
-      <li>Embedded bare runtime workers</li>
-      <li>Application storage management</li>
-      <li>Staged deployment pipeline with multisig production releases</li>
+      <li>Publish files to a channel; subscribers download them automatically</li>
+      <li>Every subscriber shares what it has, so content survives the publisher going offline</li>
+      <li>No servers: peers connect directly over Hyperswarm</li>
+      <li>Peer-to-peer over-the-air app updates</li>
     </ul>
   </description>
 
-  <launchable type="desktop-id">com.pears.HelloPear.desktop</launchable>
+  <launchable type="desktop-id">io.github.restorenode.Pear2Pear.desktop</launchable>
   <screenshots>
     <screenshot type="default">
-      <image>https://raw.githubusercontent.com/holepunchto/hello-pear-electron/refs/heads/main/assets/flatpak-screenshot.png</image>
+      <image>https://raw.githubusercontent.com/restorenode/pear2pear/refs/heads/main/assets/flatpak-screenshot.png</image>
     </screenshot>
   </screenshots>
 </component>

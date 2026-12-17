@@ -117,10 +117,10 @@ module.exports = {
       name: 'pear-electron-forge-maker-flatpak',
       platforms: ['linux'],
       config: {
-        appId: 'com.pears.HelloPear',
+        appId: 'io.github.restorenode.Pear2Pear',
         icon: `${packagerConfig.icon}.png`,
-        comment: 'Integrating Pear into a hello world electron desktop app',
-        categories: ['Development']
+        comment: 'Peer-to-peer content distribution for communities, classrooms and teams.',
+        categories: ['Network', 'FileTransfer']
       }
     },
     {
@@ -129,13 +129,13 @@ module.exports = {
       config: {
         icon: `${packagerConfig.icon}.png`,
         snapcraft: {
-          summary: 'Integrating Pear into a hello world electron desktop app',
+          summary: 'Sharing is pearing 🍐',
           description:
-            'End-to-end boilerplate for embedding pear-runtime into Electron apps and deploying peer-to-peer application updates.',
-          contact: 'hello@holepunchto.to',
+            'Pear2Pear: publish once and let your community carry it forward. Peer-to-peer content distribution for communities, classrooms and teams.',
+          contact: 'https://github.com/restorenode/pear2pear/issues',
           license: 'Apache-2.0',
-          issues: 'https://github.com/holepunchto/hello-pear-electron/issues',
-          website: 'https://github.com/holepunchto/hello-pear-electron',
+          issues: 'https://github.com/restorenode/pear2pear/issues',
+          website: 'https://github.com/restorenode/pear2pear',
           app: {
             extensions: ['gnome'],
             plugs: [

@@ -31,7 +31,7 @@ const pear = new PearRuntime({ ...updaterConfig, swarm, store })
 
 pear.updater.on('error', (err) => pipe.write('updater-error ' + err.message))
 
-// PearFeed channels live in the same corestore and swarm as the updater, so
+// Pear2Pear channels live in the same corestore and swarm as the updater, so
 // replication runs for every connection, not only when updates are enabled.
 swarm.on('connection', (connection) => {
   connection.on('error', () => {}) // peers going offline reset their connections
@@ -68,10 +68,10 @@ goodbye(async () => {
   await store.close()
 })
 
-// PearFeed protocol: 'pearfeed:' + JSON, both directions.
+// Pear2Pear protocol: 'pear2pear:' + JSON, both directions.
 //   renderer -> worker  { id, cmd, args }
 //   worker -> renderer  { id, ok, result | error }  or  { event, ... }
-const FEED_PREFIX = 'pearfeed:'
+const FEED_PREFIX = 'pear2pear:'
 
 function send(message) {
   pipe.write(FEED_PREFIX + JSON.stringify(message))
