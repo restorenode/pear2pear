@@ -8,6 +8,7 @@ const FramedStream = require('framed-stream')
 const path = require('bare-path')
 const dir = require('bare-storage')
 const { isBareKit } = require('which-runtime')
+const Feed = require('../lib/feed')
 
 // mobile doesn't have the executable path (argv[0])
 // and the worker entry path (argv[1]) in the workers argv‘s
@@ -30,8 +31,19 @@ const pear = new PearRuntime({ ...updaterConfig, swarm, store })
 
 pear.updater.on('error', (err) => pipe.write('updater-error ' + err.message))
 
+// PearFeed channels live in the same corestore and swarm as the updater, so
+// replication runs for every connection, not only when updates are enabled.
+swarm.on('connection', (connection) => {
+  connection.on('error', () => {}) // peers going offline reset their connections
+  store.replicate(connection)
+})
+
+const feed = new Feed(store, swarm)
+feed.onchange = scheduleState
+feed.onerror = (err) => send({ event: 'error', message: err.message })
+const stateInterval = setInterval(scheduleState, 2000) // peer counts and progress
+
 if (updaterConfig.updates !== false) {
-  swarm.on('connection', (connection) => store.replicate(connection))
   swarm.join(pear.updater.drive.core.discoveryKey, {
     client: true,
     server: false
@@ -49,13 +61,64 @@ pear.updater.on('updated', () => pipe.write('updated'))
 pear.on('minver-required', () => pipe.write('minver-required')) // for mobile store update notification
 
 goodbye(async () => {
+  clearInterval(stateInterval)
   await swarm.destroy()
+  await feed.close()
   await pear.close()
   await store.close()
 })
 
+// PearFeed protocol: 'pearfeed:' + JSON, both directions.
+//   renderer -> worker  { id, cmd, args }
+//   worker -> renderer  { id, ok, result | error }  or  { event, ... }
+const FEED_PREFIX = 'pearfeed:'
+
+function send(message) {
+  pipe.write(FEED_PREFIX + JSON.stringify(message))
+}
+
+let stateTimer = null
+function scheduleState() {
+  if (stateTimer) return
+  stateTimer = setTimeout(async () => {
+    stateTimer = null
+    try {
+      send({ event: 'state', channels: await feed.list() })
+    } catch (err) {
+      send({ event: 'error', message: err.message })
+    }
+  }, 100)
+}
+
+const commands = {
+  list: () => feed.list(),
+  create: ({ title }) => feed.create(title),
+  subscribe: ({ key }) => feed.subscribe(key),
+  publish: ({ key, name, data }) => feed.publish(key, name, Buffer.from(data, 'base64')),
+  read: async ({ key, path }) => {
+    const data = await feed.read(key, path)
+    return data ? data.toString('base64') : null
+  }
+}
+
+async function onFeedMessage(message) {
+  let request = null
+  try {
+    request = JSON.parse(message.slice(FEED_PREFIX.length))
+    const command = commands[request.cmd]
+    if (!command) throw new Error('Unknown command: ' + request.cmd)
+    send({ id: request.id, ok: true, result: await command(request.args || {}) })
+  } catch (err) {
+    send({ id: request && request.id, ok: false, error: err.message })
+  }
+}
+
 pipe.on('data', async (data) => {
   const message = data.toString()
+  if (message.startsWith(FEED_PREFIX)) {
+    onFeedMessage(message)
+    return
+  }
   if (message !== 'pear:applyUpdate') {
     pipe.write('unknown-message ' + message)
     return
