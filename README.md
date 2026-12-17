@@ -1,3 +1,9 @@
+> **PearFeed** is a peer-to-peer content distribution app built on Holepunch's
+> [hello-pear-electron](https://github.com/holepunchto/hello-pear-electron) template.
+> The template's git history is preserved in this repository, and its documentation
+> follows below. App identifiers still use the template's `HelloPear` names until a
+> coordinated rename.
+
 # hello-pear-electron <a name="hello-pear-electron"></a>
 
 > Pear Hello World for Electron with `pear-runtime`
