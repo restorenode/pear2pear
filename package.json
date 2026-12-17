@@ -24,7 +24,8 @@
     "postinstall:mac": "npm run postinstall:all && npm run install:macos-alias && npm run install:fs-xattr",
     "install:electron": "node node_modules/electron/install.js",
     "install:macos-alias": "cd node_modules/macos-alias && node-gyp rebuild",
-    "install:fs-xattr": "cd node_modules/fs-xattr && node-gyp rebuild"
+    "install:fs-xattr": "cd node_modules/fs-xattr && node-gyp rebuild",
+    "test": "bare test/feed.js"
   },
   "dependencies": {
     "bare-path": "^3.1.2",

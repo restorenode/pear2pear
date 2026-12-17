@@ -1,0 +1,109 @@
+// End-to-end check of lib/feed.js, the backend the worker runs:
+//
+//   1. Teacher creates a channel and publishes a file; a student subscribes and
+//      receives it.
+//   2. Teacher publishes a second file; the student downloads it automatically.
+//   3. The student restarts: the channel and files are still there, offline.
+//   4. The teacher goes offline; a latecomer subscribes and gets everything from the
+//      restarted student, which rejoined the channel on boot.
+//
+// Run: npm test (local DHT testnet, Bare)
+
+const Hyperswarm = require('hyperswarm')
+const Corestore = require('corestore')
+const createTestnet = require('hyperdht/testnet')
+const path = require('bare-path')
+const storage = require('bare-storage')
+const Feed = require('../lib/feed')
+
+const ROOT = path.join(storage.ephemeral(), 'pearfeed-test', String(Date.now()))
+const timer = setTimeout(() => fail('timed out'), 60_000)
+
+main().catch((err) => fail(err.stack || err.message))
+
+async function main() {
+  const testnet = await createTestnet(3)
+  const { bootstrap } = testnet
+
+  const teacher = await startPeer('teacher', bootstrap)
+  const key = await teacher.feed.create('Workshop 1')
+  await teacher.feed.publish(key, 'welcome.md', Buffer.from('# Welcome\n'))
+  assert((await teacher.feed.list())[0].title === 'Workshop 1', 'teacher sees its channel')
+
+  // 1. subscribe
+  let student = await startPeer('student', bootstrap)
+  await student.feed.subscribe('pearfeed://' + key)
+  await waitFor(student.feed, (c) => c.complete && c.files.length === 1, 'student got file 1')
+  const text = await student.feed.read(key, '/files/welcome.md')
+  assert(text.toString() === '# Welcome\n', 'student has the exact content')
+
+  // 2. live update
+  await teacher.feed.publish(key, 'slides.bin', Buffer.alloc(1024 * 1024, 7))
+  await waitFor(student.feed, (c) => c.complete && c.files.length === 2, 'student got file 2')
+
+  // 3. restart, offline
+  await student.close()
+  student = await startPeer('student', bootstrap, { offline: true })
+  const [restored] = await student.feed.list()
+  assert(
+    restored && restored.title === 'Workshop 1' && restored.complete,
+    'library and files survive a restart'
+  )
+  await student.close()
+
+  // 4. teacher offline, latecomer gets it from the restarted student
+  student = await startPeer('student', bootstrap)
+  await teacher.close()
+  const latecomer = await startPeer('latecomer', bootstrap)
+  await latecomer.feed.subscribe(key)
+  await waitFor(latecomer.feed, (c) => c.complete && c.files.length === 2, 'latecomer got both')
+  assert(latecomer.remotes.has(student.id), 'latecomer downloaded from the student')
+
+  clearTimeout(timer)
+  await latecomer.close()
+  await student.close()
+  await testnet.destroy()
+  console.log('PASS')
+}
+
+async function startPeer(name, bootstrap, { offline = false } = {}) {
+  const store = new Corestore(path.join(ROOT, name))
+  const swarm = new Hyperswarm({ bootstrap: offline ? [] : bootstrap })
+  const remotes = new Set()
+  swarm.on('connection', (conn, info) => {
+    remotes.add(info.publicKey.toString('hex'))
+    conn.on('error', () => {})
+    store.replicate(conn)
+  })
+  const feed = new Feed(store, swarm)
+  feed.onerror = (err) => console.error(name + ': ' + err.message)
+  await feed.ready()
+  return {
+    feed,
+    remotes,
+    id: swarm.keyPair.publicKey.toString('hex'),
+    async close() {
+      await swarm.destroy()
+      await feed.close()
+      await store.close()
+    }
+  }
+}
+
+async function waitFor(feed, predicate, what) {
+  while (true) {
+    const [state] = await feed.list()
+    if (state && predicate(state)) return assert(true, what)
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  }
+}
+
+function assert(ok, what) {
+  if (!ok) throw new Error('assertion failed: ' + what)
+  console.log('  ok - ' + what)
+}
+
+function fail(reason) {
+  console.error('FAIL: ' + reason)
+  Bare.exit(1)
+}
