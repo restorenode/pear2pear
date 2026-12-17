@@ -2,13 +2,20 @@
 
 Holepunch's template for Electron apps with **peer-to-peer OTA updates** (no update
 server). The demo UI is trivial on purpose: the plumbing is the product and forks build
-their app on top of it. Stack: Electron ^40 + Forge ^7.11 (CommonJS), `pear-runtime`
+their app on top of it. This fork is **PearFeed** (P2P channel distribution): app code
+lives in `lib/` (shared backend), `workers/main.js` (glue) and `renderer/`. Stack: Electron ^40 + Forge ^7.11 (CommonJS), `pear-runtime`
 (worker body in the `hello-pear-worker` package), prettier + lunte.
 [README](README.md) = the human deployment manual (stage → provision → multisig).
 
 Key fact: **the OTA updater does not run in Electron.** `electron/main.js` only
 spawns a Bare sidecar (`workers/main.js`) and pipes bytes; the updater lives in the
 worker.
+
+PearFeed layout: `lib/channel.js` (a channel = one Hyperdrive; every peer joins its
+topic as client + server, so subscribers re-seed) and `lib/feed.js` (library of
+followed channels, persisted in a local Hypercore; auto-sync for subscribers). Both
+are runtime-agnostic with no builtins, shared by the worker and a future CLI. The
+worker uses the updater's corestore and swarm for channels.
 
 ## Commands
 
@@ -22,6 +29,7 @@ npm run lint                         # prettier --check . && lunte  (= CI)
 npm run format                       # prettier --write . && lunte --fix
 npm run package                      # → out/HelloPear-<platform>-<arch>/
 npm run make                         # → installers in out/make/
+npm test                             # lib/feed.js end to end (Bare, local testnet)
 npm run spike                        # PearFeed 3-peer replication check (Bare, local testnet; -- --public for real DHT)
 ```
 
@@ -39,6 +47,8 @@ well-formed key committed.
 - Six-arg spawn argv order: `getWorker()` in `electron/main.js` ↔ the worker's positional reads
 - Specifier `'/workers/main.js'`: renderer ↔ IPC channel names
 - Pipe strings `updating`/`updated`/`pear:applyUpdate`/`pear:updateApplied`; FramedStream on both ends
+- Feed protocol `pearfeed:` + JSON (`{id, cmd, args}` → `{id, ok, result|error}`, plus
+  `{event}` pushes): `renderer/app.js` ↔ the `commands` table in `workers/main.js`
 - Node builtins used under `workers/` ↔ `package.json#imports`: Bare has no `events`,
   so in-project worker code needs a `{"bare": "bare-events", "default": "events"}`
   entry (hypercore and hyperswarm ship the same map). Dev silently resolves a hoisted

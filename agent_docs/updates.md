@@ -31,11 +31,11 @@ Apply:
 Seeding / replication:
 
 - Apps join the drive client-only and never seed — run dedicated `pear seed`ers.
-- `store.replicate` is registered **only when updates are enabled**: app data in
-  the worker's corestore won't replicate under the dev default `--no-updates`.
-  When adding app P2P storage, hoist `swarm.on('connection', (c) =>
-store.replicate(c))` out of the updates-gated block and `swarm.join` your app
-  topic separately — only the updater-drive join stays gated behind `updates`.
+- In the upstream template `store.replicate` is registered **only when updates are
+  enabled**, so app data would not replicate under the dev default `--no-updates`.
+  PearFeed has hoisted `swarm.on('connection', (c) => store.replicate(c))` out of
+  the updates-gated block and joins each channel topic separately — only the
+  updater-drive join stays gated behind `updates`. Keep it that way.
 
 Surface the template doesn't use (see the `pear-runtime` / `pear-runtime-updater`
 READMEs): updater opts `delay` (rollout cap; `0` = instant, good for tests),
