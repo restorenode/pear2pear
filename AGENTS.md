@@ -16,7 +16,8 @@ topic as client + server, so subscribers re-seed) and `lib/feed.js` (library of
 followed channels, persisted in a local Hypercore; auto-sync for subscribers), plus `lib/progress.js`
 (download progress from stored blocks and the blob core's `download` events) and
 `lib/readiness.js` (opt-in subscriber readiness: signed messages over a Hypercore
-extension). All are runtime-agnostic with no builtins, shared by the worker and the CLI
+extension) with `lib/report-log.js` (the publisher's bounded store of received
+reports). All are runtime-agnostic with no builtins, shared by the worker and the CLI
 (`bin/pear2pear.js`, Bare, own storage; its flags are its own, not the Electron app's). The
 worker uses the updater's corestore and swarm for channels, and does all disk I/O
 (`bare-fs`). The renderer is plain ES modules with no build step: `renderer/app.js` (entry),
@@ -75,7 +76,7 @@ well-formed key committed.
   subscribers who share
 - Library records (`add`, `remove`, `purged`, `share`, `withdrawn`) in the local
   `pear2pear/library` core and report records (`report`, `withdrawn`, `cleared`) in
-  `pear2pear/readiness`: stored on users' disks, so new code must keep reading old
+  `pear2pear/readiness` (`lib/report-log.js`): stored on users' disks, so new code must keep reading old
   records. `remove` is written before a channel's storage is purged and `purged` after,
   so an interrupted leave is finished at the next start
 - Channel manifest `/channel.json` (`{title, icon, createdAt, description?}`): written

@@ -19,7 +19,14 @@ const versions = process.argv.slice(2)
 if (versions.length === 0) versions.push(pkg.overrides.hypercore)
 
 const TESTS = ['test/progress.js', 'test/readiness.js']
-const FILES = ['lib/channel.js', 'lib/feed.js', 'lib/progress.js', 'lib/readiness.js', ...TESTS]
+const FILES = [
+  'lib/channel.js',
+  'lib/feed.js',
+  'lib/progress.js',
+  'lib/readiness.js',
+  'lib/report-log.js',
+  ...TESTS
+]
 const DEPENDENCIES = [
   'bare-path',
   'bare-storage',

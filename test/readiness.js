@@ -77,7 +77,7 @@ async function main() {
   const verified = [...danaEntry.publishers].map((p) => p.remotePublicKey.toString('hex'))
   assert(verified.length === 1 && verified[0] === teacher.id, 'Dana verified only the teacher')
   assert(
-    sam.feed.channels.get(key).live.size === 0 && !sam.feed.received.has(key),
+    sam.feed.channels.get(key).live.size === 0 && !sam.feed.reports.received.has(key),
     'Sam, a fellow subscriber, received nothing from Dana'
   )
   assert((await dana.feed.list())[0].share.publisher, 'Dana sees that the publisher is connected')
@@ -239,7 +239,7 @@ async function main() {
     const fake = { identity: crypto.keyPair(), peer: peer(40 + i) }
     fakes.push(fake)
     say(fake, i % 2 ? 'ready' : 'syncing', 1)
-    await teacher.feed.writing
+    await teacher.feed.reports.flush()
     longest = Math.max(longest, teacher.feed.reports.length)
   }
   assert(

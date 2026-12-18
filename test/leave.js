@@ -112,12 +112,12 @@ async function main() {
     'the teacher’s channel is deleted, the other kept'
   )
   assert((await stored(teacher.store, teacherCores)) === 0, 'its cores are deleted from storage')
-  assert(!teacher.feed.received.has(key), 'its readiness reports are deleted')
+  assert(!teacher.feed.reports.received.has(key), 'its readiness reports are deleted')
   await teacher.close()
   teacher = await startPeer('teacher', bootstrap)
   const restarted = await teacher.feed.list()
   assert(
-    !teacher.feed.received.has(key) &&
+    !teacher.feed.reports.received.has(key) &&
       restarted.length === 1 &&
       restarted[0].key === otherKey &&
       restarted[0].writable,

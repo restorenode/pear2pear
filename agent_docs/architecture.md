@@ -86,12 +86,12 @@ The code is small — read it for the wiring; below are only the non-obvious fac
     name, sync state, version or file counts change, or at most once a minute, plus
     once when the subscriber disconnects or the publisher closes. Per reporter it
     drops reports less than 1 s apart and stores at most one every 10 s
-    (`REPORT_GAP`, `STORE_EVERY` in `lib/feed.js`), so a peer sending a different
+    (`REPORT_GAP` in `lib/feed.js`, `STORE_EVERY` in `lib/report-log.js`), so a peer sending a different
     report in every message can't grow the log. Across identities: at most 1000
     reporters per channel (a new one replaces the offline reporter heard from least
     recently, stored as a `withdrawn` record so every version reads it), and the log
     is rewritten (truncate, then the current reports) once it reaches 5000 records
-    with more than half outdated. Writes are queued (`feed.writing`) so a compaction
+    with more than half outdated. Writes are queued (`ReportLog#writing`) so a compaction
     never races an append; a crash mid-compaction loses stored reports only, and
     sharing subscribers report again on their next connection.
     Withdrawals are appended too, and a
