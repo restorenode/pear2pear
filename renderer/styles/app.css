@@ -722,6 +722,98 @@ h1 {
   max-width: 140px;
 }
 
+/* Readiness summary on the channel page: the transfer panel's shape with an action. */
+.readiness {
+  display: flex;
+  align-items: center;
+  gap: 10px 14px;
+  flex-wrap: wrap;
+  padding: 10px 10px 10px 14px;
+  background: var(--sunk);
+  border-radius: 12px;
+  flex-shrink: 0;
+}
+
+.readiness .transfer-text {
+  flex: 1 1 260px;
+}
+
+.readiness .transfer-text .detail {
+  margin-left: 0;
+}
+
+.dialog.wide {
+  width: 760px;
+}
+
+.dialog .facts {
+  margin: -6px 0 0;
+  padding-left: 20px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--ink);
+}
+
+.legend {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 14px;
+  margin: 0;
+  padding: 12px 14px;
+  background: var(--sunk);
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.legend dt {
+  font-weight: 600;
+}
+
+.legend dd {
+  margin: 0;
+  color: var(--muted);
+}
+
+.readiness-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+
+.readiness-table {
+  max-height: 46vh;
+}
+
+.readiness-table .names {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.readiness-table th[scope='row'] {
+  font-weight: 400;
+}
+
+.readiness-table .who {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.confirmed {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+
+.confirmed .pear {
+  flex-shrink: 0;
+}
+
 /* --- Tables ---------------------------------------------------------------------- */
 
 .table-wrap {

@@ -13,12 +13,12 @@ steps in order; each one says what you should see.
 
 Run these on every change. They need `bare` on your PATH (`npm i -g bare`).
 
-| Command         | What it proves                                                                                                                                                                             | Time     |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- |
-| `npm run lint`  | Formatting and lint rules (the same check as CI)                                                                                                                                           | seconds  |
-| `npm test`      | The backend (`lib/feed.js`): create, publish, subscribe, auto-download, restart, re-seed, icons, sync states. Progress (`lib/progress.js`): exact block counts on partial downloads, speed | ~10 s    |
-| `npm run spike` | Three peers: a second subscriber gets the file from the first after the publisher leaves                                                                                                   | ~10 s    |
-| `npm run e2e`   | Reliability across real processes, see below                                                                                                                                               | ~1–2 min |
+| Command         | What it proves                                                                                                                                                                                                                                                                                                                               | Time     |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| `npm run lint`  | Formatting and lint rules (the same check as CI)                                                                                                                                                                                                                                                                                             | seconds  |
+| `npm test`      | The backend (`lib/feed.js`): create, publish, subscribe, auto-download, restart, re-seed, icons, sync states. Progress (`lib/progress.js`): exact block counts on partial downloads, speed. Readiness (`lib/readiness.js`): consent, publisher-only delivery, confirmed vs reported, offline reports, withdrawal, forged and replayed proofs | ~20 s    |
+| `npm run spike` | Three peers: a second subscriber gets the file from the first after the publisher leaves                                                                                                                                                                                                                                                     | ~10 s    |
+| `npm run e2e`   | Reliability across real processes, see below                                                                                                                                                                                                                                                                                                 | ~1–2 min |
 
 `npm run e2e` runs each peer in its own Bare process on a local test network and kills
 them with `SIGKILL`, like a crash or power loss. It uses a 1 GiB file by default
@@ -122,6 +122,17 @@ Pear2Pear.exe --storage %USERPROFILE%\p2p-test        # Windows
 | 5.1 | Turn off all networking on B, quit and relaunch B | Library lists the channel; _Ready_; "No peers connected"   |
 | 5.2 | Save a copy… of each file                         | Every save succeeds and hashes match                       |
 | 5.3 | Turn networking back on                           | B reconnects to whoever is online and re-seeds the channel |
+
+### Stage 6: readiness sharing (A, B, C)
+
+| #   | Do                                                                       | You should see                                                                                                                  |
+| --- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| 6.1 | On A, open the channel                                                   | "No subscribers are sharing readiness yet"; View subscribers lists nobody, and "2 other connected peers aren't sharing"         |
+| 6.2 | On B, Share readiness… → name "B" → Start sharing                        | B: "Sharing readiness with the publisher as "B"" and "The publisher is connected". A: "1 subscriber shares readiness · 1 ready" |
+| 6.3 | On A, View subscribers                                                   | B with _Ready_, "N of N files" under Reported and "All N files" under Confirmed. C is not listed                                |
+| 6.4 | On A, publish a large file and reopen View subscribers while B downloads | B: _Syncing_ with a percentage under Reported; Confirmed lags (fewer files) until B finishes, then shows all files              |
+| 6.5 | Quit B                                                                   | A: B is "Offline · last report …" with "Last reported: Ready" and "Not connected"                                               |
+| 6.6 | Relaunch B, then Stop sharing                                            | A: B disappears from the list, and stays gone after A restarts                                                                  |
 
 ### If something fails
 

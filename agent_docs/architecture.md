@@ -51,6 +51,28 @@ The code is small — read it for the wiring; below are only the non-obvious fac
   proportional to blocks, flagged `estimated: true`. Percentages use blocks; the UI
   prefixes estimated byte amounts with "About". Complete files report exact sizes.
   The worker pushes state every second while a channel downloads, every two otherwise.
+- Readiness (`lib/readiness.js`) is opt-in per channel and off by default. Messages ride
+  a Hypercore extension on the drive's metadata core, so they share the replication
+  connection and peers without the extension drop them. Two proofs, both signatures
+  over the connection's Noise handshake hash (`peer.stream.handshakeHash`):
+  - The publisher signs with the drive's key pair. Subscribers verify against the
+    single ed25519 signer in `core.manifest`, which can arrive after the hello, so
+    unverified hellos wait in `entry.hellos` and are retried every tick. Reports go
+    only to verified publisher peers, never to fellow subscribers.
+  - Subscribers sign with `store.createKeyPair('pear2pear/readiness/<channel>')`,
+    which is stable across restarts (the worker's swarm key is random per launch)
+    and different per channel, so publishers can't link one subscriber across
+    channels. Reports are stored under that key, so a forged or replayed report can't
+    overwrite or withdraw someone else's.
+  - "Confirmed" reads the subscriber's remote bitfield on the blob core (internal,
+    guarded, and covered by `npm run test:hypercore`). Hypercore announces a peer's
+    contiguous blocks on connect and the whole core once it's complete, not every
+    block, so it is a lower bound that can trail the report.
+  - The publisher appends a report to its local `pear2pear/readiness` core only when the
+    name, sync state, version or file counts change, or at most once a minute, plus
+    once when the subscriber disconnects. Withdrawals are appended too, and a
+    subscriber that stops sharing while the publisher is away delivers the withdrawal
+    on the next connection (library record `withdrawn`).
 - The window draws its own 48 px top bar: macOS `hiddenInset` (traffic lights inset
   at 18,16), Windows `titleBarOverlay` (colors follow `nativeTheme`), Linux keeps the
   native frame. `renderer/index.html` sets a CSP allowing only local scripts, styles

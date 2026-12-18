@@ -14,8 +14,9 @@ worker.
 Pear2Pear layout: `lib/channel.js` (a channel = one Hyperdrive; every peer joins its
 topic as client + server, so subscribers re-seed) and `lib/feed.js` (library of
 followed channels, persisted in a local Hypercore; auto-sync for subscribers), plus `lib/progress.js`
-(download progress from stored blocks and the blob core's `download` events). All
-are runtime-agnostic with no builtins, shared by the worker and a future CLI. The
+(download progress from stored blocks and the blob core's `download` events) and
+`lib/readiness.js` (opt-in subscriber readiness: signed messages over a Hypercore
+extension). All are runtime-agnostic with no builtins, shared by the worker and a future CLI. The
 worker uses the updater's corestore and swarm for channels, and does all disk I/O
 (`bare-fs`). The renderer is plain ES modules with no build step (`renderer/app.js`,
 `renderer/lib/`, `renderer/styles/tokens.css` = the design tokens, bundled OFL fonts
@@ -34,9 +35,9 @@ npm run lint                         # prettier --check . && lunte  (= CI)
 npm run format                       # prettier --write . && lunte --fix
 npm run package                      # → out/Pear2Pear-<platform>-<arch>/
 npm run make                         # → installers in out/make/
-npm test                             # lib/feed.js end to end (Bare, local testnet) + lib/progress.js
+npm test                             # lib/feed.js end to end (Bare, local testnet) + lib/progress.js + lib/readiness.js
 npm run spike                        # Pear2Pear 3-peer replication check (Bare, local testnet; -- --public for real DHT)
-npm run test:hypercore -- <versions>  # lib/progress.js against other Hypercore versions (before bumping the pin)
+npm run test:hypercore -- <versions>  # progress + readiness tests against other Hypercore versions (before bumping the pin)
 npm run e2e                          # reliability: 1 GiB streaming, kill/resume, reconnect, progress accuracy, offline (Node runs Bare peers)
 ```
 
@@ -60,11 +61,17 @@ well-formed key committed.
   the progress fields (`bytes: {local, total, estimated}`, `blocks: {local, total}` and
   `rate` per channel; `bytes`, `estimated`, `blocks` per file) ↔ `progressOf()`/
   `transfer()`/`availability()` in the renderer, which treats them as optional.
-  Blocks are measured; partial-file bytes are estimates and must be shown as such
-- `package.json#overrides.hypercore` (exact pin) ↔ `lib/progress.js`, which reads
-  Hypercore internals no semver range protects. Before bumping it, run
-  `npm run test:hypercore -- <versions>`; `npm test` fails if the installed version
-  isn't the pinned one
+  Blocks are measured; partial-file bytes are estimates and must be shown as such.
+  Readiness: `share` (subscribers) and `readiness` (publishers) per channel and the
+  `setSharing` command ↔ `readinessPanel()`/`readinessTable()` in the renderer
+- Readiness wire format (`lib/readiness.js`): the Hypercore extension name
+  `pear2pear/readiness`, message `v: 1` and the signed proof namespaces are shared by
+  every installed version, so changing them cuts old and new peers off from each
+  other. The renderer must keep "reported" and "confirmed" apart and list only
+  subscribers who share
+- Library records (`add`, `share`, `withdrawn`) in the local `pear2pear/library` core
+  and report records in `pear2pear/readiness`: stored on users' disks, so new code must
+  keep reading old records
 - Channel icon keys: `ICONS` in `lib/channel.js` ↔ `CHANNEL_ICONS` in
   `renderer/lib/icons.js`. The key is stored in each channel's `/channel.json`, which
   subscribers replicate, so renaming a key changes published channels (unknown keys

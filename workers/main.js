@@ -102,6 +102,7 @@ const commands = {
   list: () => feed.list(),
   create: ({ title, icon }) => feed.create(title, icon),
   subscribe: ({ key }) => feed.subscribe(key),
+  setSharing: ({ key, on, name }) => feed.setSharing(key, on, name),
   // Paths come from the native picker in the main process. Each file is streamed
   // from disk; one failure doesn't stop the rest.
   publishFiles: async ({ key, paths }) => {
