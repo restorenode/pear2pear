@@ -13,8 +13,9 @@ file system that only its creator can write to, identified by a 32-byte public k
 Everyone who has the key can find peers for it on the Hyperswarm DHT and download
 it. Every subscriber also serves what it has, so once one subscriber has a file the
 publisher can go offline and new subscribers still get it from the others. There is
-no server: the publisher's computer and its subscribers are the distribution
-network. `npm run spike` shows exactly this with three peers in one script
+no central application file server: the publisher and subscribers distribute the
+files, while the DHT helps them discover each other. `npm run spike` shows this
+with three peers in one script
 ([spike/three-peers.js](../spike/three-peers.js)).
 
 ## Three processes
@@ -116,3 +117,4 @@ a channel available). Run `npm run cli -- --help`.
 - **The worker won't start:** [agent_docs/architecture.md](../agent_docs/architecture.md)
   covers spawning, IPC and the differences between dev and packaged builds.
 - **Updates:** [agent_docs/updates.md](../agent_docs/updates.md).
+- **Access and privacy:** [security.md](security.md).

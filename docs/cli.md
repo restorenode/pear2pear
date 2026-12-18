@@ -10,7 +10,9 @@ created here can be joined in the app, and the other way round.
 ## Install
 
 `pear2pear` runs on [Bare](https://github.com/holepunchto/bare), Holepunch's small
-JavaScript runtime. Install both with npm:
+JavaScript runtime. The CLI package has been packed and tested but is not
+published to npm yet. Once the maintainer approves a package release, install
+Bare and the published CLI package with npm:
 
 ```sh
 npm install --global bare
@@ -18,8 +20,11 @@ npm install --global <the pear2pear CLI package>
 pear2pear --help
 ```
 
-To try it from a clone of the repository instead, run `npm install`, then use
-`npm run cli -- <command>`.
+To use it now, clone the repository, run `npm install`, install Bare with
+`npm install --global bare`, then use `npm run cli -- <command>`. The separate
+package can be built locally with `npm run pack:cli -- --test`.
+In the examples below, replace `pear2pear` with `npm run cli --` when running
+from a checkout.
 
 ## Publish a channel
 
@@ -46,6 +51,8 @@ pear2pear sync                      # fetch what's missing in every channel, the
 
 `join` downloads everything and waits until it's done. A subscriber also passes
 files on to other subscribers while it runs (`seed` or `sync`).
+An empty channel completes when its manifest has arrived; a key whose metadata
+has never arrived keeps waiting for a peer.
 
 ## Readiness (optional)
 
@@ -58,6 +65,8 @@ pear2pear unshare <key>             # opt out; the publisher deletes what you sh
 
 The publisher sees it in `pear2pear show <key>`. What a subscriber's app reports is
 shown separately from what can be confirmed over the connection.
+See [channel access and privacy](security.md) for what is shared and when a
+withdrawal reaches an offline publisher.
 
 ## Leave a channel
 

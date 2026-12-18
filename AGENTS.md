@@ -1,11 +1,11 @@
 # AGENTS.md
 
-Holepunch's template for Electron apps with **peer-to-peer OTA updates** (no update
-server). The demo UI is trivial on purpose: the plumbing is the product and forks build
-their app on top of it. This fork is **Pear2Pear** (P2P channel distribution): app code
-lives in `lib/` (shared backend), `workers/main.js` (glue) and `renderer/`. Stack: Electron ^45 (macOS 13+, 64-bit only) + Forge ^8.1 (CommonJS), `pear-runtime`
-(worker body in the `hello-pear-worker` package), prettier + lunte.
-[README](README.md) = the human deployment manual (stage → provision → multisig);
+Pear2Pear is based on Holepunch's Electron template with **peer-to-peer OTA updates**
+(no update server). This fork distributes P2P channels: app code lives in `lib/`
+(shared backend), `workers/main.js` (Bare worker) and `renderer/`. Stack: Electron
+^45 (macOS 13+, 64-bit only) + Forge ^8.1 (CommonJS), `pear-runtime` (the worker
+started from an in-project copy of `hello-pear-worker`), prettier + lunte.
+[README](README.md) = the Pear2Pear deployment manual (stage → provision → multisig);
 [docs/code-tour.md](docs/code-tour.md) = how the pieces fit, for human readers.
 
 Key fact: **the OTA updater does not run in Electron.** `electron/main.js` only
@@ -33,13 +33,13 @@ npm only — pnpm breaks `forge.config.js` (undeclared hoisted `pear-link`).
 
 ```sh
 npm start                            # dev, updates OFF
-npm start -- --updates               # dev + update download (apply can't work in dev)
+npm start -- --updates               # dev with the flag accepted; OTA needs a packaged app
 npm start -- --storage <dir>         # second instance / custom storage
 npm run lint                         # prettier --check . && lunte  (CI runs this and npm test)
 npm run format                       # prettier --write . && lunte --fix
 npm run package                      # → out/Pear2Pear-<platform>-<arch>/
 npm run make                         # → installers in out/make/
-npm test                             # lib/ end to end (Bare, local testnet): feed, progress, readiness, leave; then the CLI (Node drives bare)
+npm test                             # lib/ end to end (Bare, local testnet), CLI and OTA platform selection
 npm run spike                        # Pear2Pear 3-peer replication check (Bare, local testnet; -- --public for real DHT)
 npm run test:hypercore -- <versions>  # progress + readiness tests against other Hypercore versions (before bumping the pin)
 npm run cli -- <command>             # the CLI (Bare); needs `bare` on PATH
@@ -47,14 +47,11 @@ npm run pack:cli                     # the CLI as its own npm package → out/cl
 npm run e2e                          # reliability: 1 GiB streaming, kill/resume, reconnect, progress accuracy, offline (Node runs Bare peers)
 ```
 
-`start`/`package`/`make` all fail at the forge gate until `package.json#upgrade`
-holds a real key (`pear touch`) or `UPGRADE_KEY` is set — the committed value is a
-placeholder. `UPGRADE_KEY` only helps the gate and _packaged_ builds (the hook
-rewrites the packaged `package.json`); in dev the running app reads the committed
-file, so with the placeholder on disk `npm start` opens the window but the worker
-dies on the invalid link at boot (`--no-updates` doesn't prevent this — the
-updater parses the link in its constructor). A working dev run needs a
-well-formed key committed.
+`start`/`package`/`make` validate `package.json#upgrade` at the Forge gate. The
+committed development link is syntactically valid, but is not the production
+release line. `UPGRADE_KEY` overrides the link for packaged builds; a development
+run reads the committed package file. OTA is enabled only for supported packaged
+installations (see `agent_docs/updates.md`).
 
 ## Contracts: editing one side breaks the other, often silently
 
@@ -123,9 +120,8 @@ rare.
 - ⚠️ **Ask first:** `pear.json`, `AppxManifest.xml` identity/publisher, new deps,
   electron bumps
 - 🚫 **Never:** deployment and publishing (`pear stage`,
-  `pear provision`, `pear multisig`, `pear seed`, pushing `v*` tags — that
-  triggers npm publish), unless the user explicitly asked for exactly that in
-  this session
+  `pear provision`, `pear multisig`, `pear seed`, pushing `v*` tags), unless the
+  user explicitly asked for exactly that in this session
 - 🚫 **Never:** enable asar (breaks worker spawning); add CLI flags/launch surfaces
   without declaring them to paparam in `electron/main.js` (unknown argv crashes the
   packaged app); commit secrets

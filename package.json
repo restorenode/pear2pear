@@ -28,7 +28,7 @@
     "install:electron": "node node_modules/electron/install.js",
     "install:macos-alias": "cd node_modules/macos-alias && node-gyp rebuild",
     "install:fs-xattr": "cd node_modules/fs-xattr && node-gyp rebuild",
-    "test": "bare test/feed.js && bare test/progress.js && bare test/readiness.js && bare test/leave.js && node test/cli.js",
+    "test": "bare test/feed.js && bare test/progress.js && bare test/readiness.js && bare test/leave.js && node test/cli.js && node test/updates.js",
     "e2e": "node test/e2e/run.js",
     "test:hypercore": "node test/hypercore-compat.js",
     "cli": "bare bin/pear2pear.js",
@@ -70,7 +70,7 @@
     "prettier-config-holepunch": "^2.0.0"
   },
   "allowScripts": {
-    "electron@40.10.1": true,
+    "electron@45.8.2": true,
     "electron-winstaller": false
   },
   "imports": {
