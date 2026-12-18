@@ -14,6 +14,7 @@ const Corestore = require('corestore')
 const createTestnet = require('hyperdht/testnet')
 const path = require('bare-path')
 const storage = require('bare-storage')
+const fs = require('bare-fs')
 const Feed = require('../lib/feed')
 
 const ROOT = path.join(storage.ephemeral(), 'pear2pear-test', String(Date.now()))
@@ -37,9 +38,26 @@ async function main() {
   const text = await student.feed.read(key, '/files/welcome.md')
   assert(text.toString() === '# Welcome\n', 'student has the exact content')
 
-  // 2. live update
-  await teacher.feed.publish(key, 'slides.bin', Buffer.alloc(1024 * 1024, 7))
+  // 2. live update, streamed from disk
+  fs.mkdirSync(ROOT, { recursive: true })
+  const source = path.join(ROOT, 'slides.bin')
+  fs.writeFileSync(source, Buffer.alloc(1024 * 1024, 7))
+  await teacher.feed.publishStream(key, 'slides.bin', fs.createReadStream(source))
   await waitFor(student.feed, (c) => c.complete && c.files.length === 2, 'student got file 2')
+  await waitFor(student.feed, (c) => c.sync === 'ready', 'student sync state is ready')
+  assert((await teacher.feed.list())[0].sync === 'published', 'teacher sync state is published')
+
+  // save a copy to disk
+  const copy = path.join(ROOT, 'copy.bin')
+  await pipe(
+    await student.feed.createReadStream(key, '/files/slides.bin'),
+    fs.createWriteStream(copy)
+  )
+  assert(fs.readFileSync(copy).equals(fs.readFileSync(source)), 'saved copy matches the original')
+
+  let tooLong = null
+  await teacher.feed.create('x'.repeat(61)).catch((err) => (tooLong = err))
+  assert(tooLong !== null, 'titles over 60 characters are refused')
 
   // 3. restart, offline
   await student.close()
@@ -88,6 +106,12 @@ async function startPeer(name, bootstrap, { offline = false } = {}) {
       await store.close()
     }
   }
+}
+
+function pipe(source, destination) {
+  return new Promise((resolve, reject) => {
+    source.pipe(destination, (err) => (err ? reject(err) : resolve()))
+  })
 }
 
 async function waitFor(feed, predicate, what) {

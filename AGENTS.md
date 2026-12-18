@@ -15,7 +15,10 @@ Pear2Pear layout: `lib/channel.js` (a channel = one Hyperdrive; every peer joins
 topic as client + server, so subscribers re-seed) and `lib/feed.js` (library of
 followed channels, persisted in a local Hypercore; auto-sync for subscribers). Both
 are runtime-agnostic with no builtins, shared by the worker and a future CLI. The
-worker uses the updater's corestore and swarm for channels.
+worker uses the updater's corestore and swarm for channels, and does all disk I/O
+(`bare-fs`). The renderer is plain ES modules with no build step (`renderer/app.js`,
+`renderer/lib/`, `renderer/styles/tokens.css` = the design tokens, bundled OFL fonts
+in `renderer/fonts/`); brand masters live in `assets/brand/`.
 
 ## Commands
 
@@ -48,7 +51,10 @@ well-formed key committed.
 - Specifier `'/workers/main.js'`: renderer ↔ IPC channel names
 - Pipe strings `updating`/`updated`/`pear:applyUpdate`/`pear:updateApplied`; FramedStream on both ends
 - Feed protocol `pear2pear:` + JSON (`{id, cmd, args}` → `{id, ok, result|error}`, plus
-  `{event}` pushes): `renderer/app.js` ↔ the `commands` table in `workers/main.js`
+  `{event}` pushes): `renderer/app.js` ↔ the `commands` table in `workers/main.js`;
+  the `sync` values (`published|waiting|syncing|ready|error`) ↔ `SYNC` in the renderer
+- `app:*` IPC (native pickers, clipboard): `ipcMain.handle` in `electron/main.js` ↔
+  `electron/preload.js` ↔ `bridge.*` calls in the renderer
 - Node builtins used under `workers/` ↔ `package.json#imports`: Bare has no `events`,
   so in-project worker code needs a `{"bare": "bare-events", "default": "events"}`
   entry (hypercore and hyperswarm ship the same map). Dev silently resolves a hoisted

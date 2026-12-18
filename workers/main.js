@@ -8,6 +8,7 @@ const FramedStream = require('framed-stream')
 const path = require('bare-path')
 const dir = require('bare-storage')
 const { isBareKit } = require('which-runtime')
+const fs = require('bare-fs')
 const Feed = require('../lib/feed')
 
 // mobile doesn't have the executable path (argv[0])
@@ -94,10 +95,28 @@ const commands = {
   list: () => feed.list(),
   create: ({ title }) => feed.create(title),
   subscribe: ({ key }) => feed.subscribe(key),
-  publish: ({ key, name, data }) => feed.publish(key, name, Buffer.from(data, 'base64')),
-  read: async ({ key, path }) => {
-    const data = await feed.read(key, path)
-    return data ? data.toString('base64') : null
+  // Paths come from the native picker in the main process. Each file is streamed
+  // from disk; one failure doesn't stop the rest.
+  publishFiles: async ({ key, paths }) => {
+    const added = []
+    const failed = []
+    for (const filePath of paths) {
+      const name = path.basename(filePath)
+      try {
+        await feed.publishStream(key, name, fs.createReadStream(filePath))
+        added.push(name)
+      } catch (err) {
+        failed.push({ name, path: filePath, error: err.message })
+      }
+    }
+    return { added, failed }
+  },
+  saveFile: async ({ key, path: filePath, dest }) => {
+    const source = await feed.createReadStream(key, filePath)
+    await new Promise((resolve, reject) => {
+      source.pipe(fs.createWriteStream(dest), (err) => (err ? reject(err) : resolve()))
+    })
+    return dest
   }
 }
 

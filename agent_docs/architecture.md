@@ -30,6 +30,16 @@ The code is small — read it for the wiring; below are only the non-obvious fac
   equality. Unknown →worker strings get `console.log`ged; unknown worker→ strings
   are forwarded to the renderer. Pear2Pear adds one prefix, `pear2pear:` + JSON, in
   both directions; main forwards it untouched like any other string.
+- File bytes never cross the renderer. Main shows the native pickers (`app:pickFiles`,
+  `app:chooseSavePath`) and hands absolute paths to the renderer, which passes them
+  to the worker (`publishFiles`, `saveFile`); the worker streams with `bare-fs`
+  between disk and the Hyperdrive. `bare-fs` must stay a **direct** dependency: it is
+  otherwise only transitive and the packaged app's prune can drop it. `lib/` stays
+  builtin-free (it takes streams), so fs lives in `workers/main.js` only.
+- The window draws its own 48 px top bar: macOS `hiddenInset` (traffic lights inset
+  at 18,16), Windows `titleBarOverlay` (colors follow `nativeTheme`), Linux keeps the
+  native frame. `renderer/index.html` sets a CSP allowing only local scripts, styles
+  and fonts — no remote assets.
 - `pear:applyUpdate` is hardwired to `'/workers/main.js'`, lazily respawns a dead
   worker, and its promise has no reject/timeout — any failure = renderer hangs.
 - `sendToAll` broadcasts every worker channel to **all** windows; nothing restarts

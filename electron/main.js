@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain } = require('electron')
+const { app, BrowserWindow, ipcMain, dialog, clipboard, nativeTheme } = require('electron')
 const os = require('os')
 const path = require('path')
 const PearRuntime = require('pear-runtime')
@@ -134,10 +134,30 @@ function getWorker(specifier) {
   return pipe
 }
 
+// Top bar colors from the design tokens (color.top / color.ontop, light and dark).
+function titleBarColors() {
+  return nativeTheme.shouldUseDarkColors
+    ? { color: '#A9BA66', symbolColor: '#171D0A', height: 48 }
+    : { color: '#C9D787', symbolColor: '#1E2610', height: 48 }
+}
+
+// The renderer draws a 48 px top bar: macOS keeps its traffic lights inset in it,
+// Windows draws its controls over it on the right, Linux keeps the native frame.
+function windowChrome() {
+  if (isMac) return { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 18, y: 16 } }
+  if (isWindows) return { titleBarStyle: 'hidden', titleBarOverlay: titleBarColors() }
+  return { icon: path.join(__dirname, '..', 'build', 'icon.png') }
+}
+
 async function createWindow() {
   const win = new BrowserWindow({
-    width: 800,
-    height: 600,
+    width: 1280,
+    height: 800,
+    minWidth: 800,
+    minHeight: 600,
+    title: appName,
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#1C1D1E' : '#F5F5F2',
+    ...windowChrome(),
     webPreferences: {
       preload: path.join(__dirname, '..', 'electron', 'preload.js'),
       sandbox: true,
@@ -174,6 +194,32 @@ ipcMain.handle('pear:applyUpdate', () => {
     pipe.write('pear:applyUpdate')
   })
 })
+// Native pickers and clipboard for the renderer, which is sandboxed.
+ipcMain.handle('app:pickFiles', async (evt) => {
+  const win = BrowserWindow.fromWebContents(evt.sender)
+  const result = await dialog.showOpenDialog(win, {
+    title: 'Publish files',
+    buttonLabel: 'Publish',
+    properties: ['openFile', 'multiSelections']
+  })
+  return result.canceled ? [] : result.filePaths
+})
+ipcMain.handle('app:chooseSavePath', async (evt, name) => {
+  const win = BrowserWindow.fromWebContents(evt.sender)
+  const result = await dialog.showSaveDialog(win, {
+    title: 'Save a copy',
+    defaultPath: path.join(app.getPath('downloads'), path.basename(String(name)))
+  })
+  return result.canceled ? null : result.filePath
+})
+ipcMain.handle('app:readClipboard', () => clipboard.readText())
+ipcMain.handle('app:writeClipboard', (evt, text) => clipboard.writeText(String(text)))
+
+nativeTheme.on('updated', () => {
+  if (!isWindows) return
+  for (const win of BrowserWindow.getAllWindows()) win.setTitleBarOverlay(titleBarColors())
+})
+
 ipcMain.handle('pear:startWorker', (evt, filename) => {
   getWorker(filename)
   return true

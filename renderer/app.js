@@ -1,46 +1,76 @@
+import { h, region, trapFocus, byFid } from './lib/dom.js'
+import { icon, pear, logo, spinner } from './lib/icons.js'
+
 const bridge = window.bridge
 const decoder = new TextDecoder('utf-8')
 
 const MAIN_WORKER = '/workers/main.js'
 const FEED_PREFIX = 'pear2pear:'
+const KEY_RE = /^[0-9a-f]{64}$/
+const MAX_TITLE = 60
+const VIRTUAL_ABOVE = 200 // file rows rendered in a window above this
+const NARROW = window.matchMedia('(max-width: 999px)')
+const HAS_CHANNELS = 'pear2pear:hasChannels' // localStorage: skip Welcome while starting
+const RAIL = 'pear2pear:rail' // localStorage: sidebar collapsed on wide windows
 
-const $ = (id) => document.getElementById(id)
+document.documentElement.classList.add('platform-' + bridge.platform)
 
-$('v').innerText += bridge.pkg().version
+// --- State -------------------------------------------------------------------------
+// service: starting | connected | stopped    update: none | available | applying
+// channel.sync (from the worker): published | waiting | syncing | ready | error
 
-// --- OTA updates (template behaviour, unchanged) ---------------------------------
-
-function showUpdateReady() {
-  $('v').innerText = 'Update ready!'
-  const btn = $('update-btn')
-  btn.style.display = 'inline-block'
-  btn.onclick = async () => {
-    btn.disabled = true
-    btn.innerText = 'Updating...'
-    try {
-      await bridge.applyUpdate()
-      await bridge.appAfterUpdate()
-    } catch (err) {
-      $('v').innerText = 'Update failed: ' + err.message
-      btn.style.display = 'none'
-    }
-  }
+const state = {
+  service: 'starting',
+  update: 'none',
+  channels: null, // null until the worker first reports
+  view: { name: 'library' },
+  rail: localStorage.getItem(RAIL) === '1',
+  overlay: false,
+  compact: NARROW.matches,
+  fullKey: false,
+  copied: null, // channel key whose Copy button reads "Copied"
+  publishing: new Set()
 }
 
-function onWorkerUpdaterEvent(name) {
-  if (name === 'updating') {
-    $('v').innerText = 'UPDATING...'
-    return
-  }
-  if (name === 'updated') showUpdateReady()
+const busy = () => state.service !== 'connected' || state.update === 'applying'
+const findChannel = (key) => (state.channels || []).find((c) => c.key === key)
+const displayTitle = (c) => c.title || 'New channel'
+const fileName = (path) => path.replace(/^\/files\//, '')
+const shortKey = (key) => key.slice(0, 8) + '…' + key.slice(-4)
+const plural = (n, one, many) => (n === 1 ? one : many)
+
+function peersText(n) {
+  if (n === 0) return 'No peers connected'
+  return n + plural(n, ' peer connected', ' peers connected')
 }
 
-// --- Worker protocol ---------------------------------------------------------------
+function channelMark(c) {
+  if (c.sync === 'published' || c.sync === 'ready') return 'filled'
+  if (c.sync === 'waiting' && !c.title) return 'dashed'
+  return 'half'
+}
+
+function initials(c) {
+  const words = displayTitle(c).split(/\s+/).filter(Boolean)
+  const first = Array.from(words[0] || '?')
+  const second = words[1] ? Array.from(words[1])[0] : first[1] || ''
+  return (first[0] + second).toUpperCase()
+}
+
+function localCount(c) {
+  const total = c.files.length
+  if (total === 0) return 'No files yet'
+  const local = c.files.filter((f) => f.local).length
+  return local + ' of ' + total + plural(total, ' file', ' files')
+}
+
+// --- Worker protocol (pear2pear: + JSON) --------------------------------------------
 
 const pending = new Map()
 let nextId = 1
 
 function request(cmd, args) {
+  if (state.service === 'stopped') return Promise.reject(new Error('The sharing service stopped'))
   const id = nextId++
   return new Promise((resolve, reject) => {
     pending.set(id, { resolve, reject })
@@ -49,13 +79,35 @@ function request(cmd, args) {
 }
 
 function onFeedMessage(message) {
-  if (message.event === 'state') return renderChannels(message.channels)
-  if (message.event === 'error') return showMessage(message.message, true)
+  if (state.service === 'starting') {
+    state.service = 'connected'
+    render()
+  }
+  if (message.event === 'state') return setChannels(message.channels)
+  if (message.event === 'error') return console.error('feed:', message.message)
   const call = pending.get(message.id)
   if (!call) return
   pending.delete(message.id)
   if (message.ok) call.resolve(message.result)
   else call.reject(new Error(message.error))
+}
+
+const previousSync = new Map()
+
+function setChannels(channels) {
+  // Announce sync changes (not peer changes) for screen readers.
+  for (const c of channels) {
+    const before = previousSync.get(c.key)
+    if (before && before !== c.sync) announce(displayTitle(c) + ': ' + SYNC[c.sync].label)
+    previousSync.set(c.key, c.sync)
+  }
+  state.channels = channels
+  if (channels.length > 0) localStorage.setItem(HAS_CHANNELS, '1')
+  else localStorage.removeItem(HAS_CHANNELS)
+  if (state.view.name === 'channel' && !findChannel(state.view.key)) {
+    state.view = { name: 'library' }
+  }
+  render()
 }
 
 const offWorkerStdout = bridge.onWorkerStdout(MAIN_WORKER, (data) => {
@@ -69,7 +121,6 @@ const offWorkerStderr = bridge.onWorkerStderr(MAIN_WORKER, (data) => {
 const offWorkerIpc = bridge.onWorkerIPC(MAIN_WORKER, (data) => {
   const message = decoder.decode(data)
   if (message.startsWith(FEED_PREFIX)) {
-    setBackend('up', 'Connected')
     onFeedMessage(JSON.parse(message.slice(FEED_PREFIX.length)))
     return
   }
@@ -78,220 +129,1489 @@ const offWorkerIpc = bridge.onWorkerIPC(MAIN_WORKER, (data) => {
 })
 
 const offWorkerExit = bridge.onWorkerExit(MAIN_WORKER, (code) => {
-  setBackend('down', 'Backend stopped (' + code + ')')
-  for (const call of pending.values()) call.reject(new Error('Backend stopped'))
-  pending.clear()
+  console.error('worker exited with code', code)
+  serviceStopped()
   offWorkerStdout()
   offWorkerStderr()
   offWorkerIpc()
   offWorkerExit()
 })
 
-await bridge.startWorker(MAIN_WORKER)
-request('list')
-  .then(renderChannels)
-  .catch((err) => showMessage(err.message, true))
-
-// --- UI ----------------------------------------------------------------------------
-
-function setBackend(state, text) {
-  $('backend').className = state
-  $('backend').innerText = text
+function serviceStopped() {
+  state.service = 'stopped'
+  for (const call of pending.values()) call.reject(new Error('The sharing service stopped'))
+  pending.clear()
+  render()
 }
 
-function showMessage(text, isError = false) {
-  $('message').innerText = text
-  $('message').className = isError ? 'error' : ''
+// --- OTA updates (template behaviour: worker announces, the user applies) ----------
+
+function onWorkerUpdaterEvent(name) {
+  if (name === 'updated' && state.update === 'none') {
+    state.update = 'available'
+    render()
+  }
 }
 
-async function run(button, action) {
-  button.disabled = true
+async function applyUpdate() {
+  if (state.update !== 'available') return
+  state.update = 'applying'
+  render()
   try {
-    await action()
+    await bridge.applyUpdate()
+    await bridge.appAfterUpdate()
   } catch (err) {
-    showMessage(err.message, true)
-  } finally {
-    button.disabled = false
+    state.update = 'available'
+    render()
+    toast({ kind: 'error', title: 'Couldn’t apply the update', detail: err.message })
   }
 }
 
-$('create-form').onsubmit = (evt) => {
-  evt.preventDefault()
-  const button = evt.submitter
-  run(button, async () => {
-    await request('create', { title: $('create-title').value })
-    $('create-title').value = ''
-    showMessage('Channel created. Share its key with subscribers.')
-  })
+// --- Layout ------------------------------------------------------------------------
+
+const root = document.getElementById('app')
+const dialogLayer = document.getElementById('dialogs')
+const toastLayer = document.getElementById('toasts')
+const live = document.getElementById('live')
+
+const layout = { mode: null }
+
+function showWelcome() {
+  if (state.channels === null) return localStorage.getItem(HAS_CHANNELS) !== '1'
+  return state.channels.length === 0
 }
 
-$('subscribe-form').onsubmit = (evt) => {
-  evt.preventDefault()
-  const button = evt.submitter
-  run(button, async () => {
-    await request('subscribe', { key: $('subscribe-key').value })
-    $('subscribe-key').value = ''
-    showMessage('Subscribed. Files download automatically and are shared with other peers.')
-  })
-}
-
-// Cards are kept per channel and updated in place, so a periodic state refresh never
-// replaces a file input while its picker is open.
-const cards = new Map()
-
-function renderChannels(channels) {
-  const list = $('channels')
-  if (channels.length === 0) {
-    list.innerHTML = '<p class="empty">No channels yet.</p>'
-    cards.clear()
-    return
-  }
-  if (cards.size === 0) list.innerHTML = ''
-  for (const channel of channels) {
-    let card = cards.get(channel.key)
-    if (!card) {
-      card = createCard(channel)
-      cards.set(channel.key, card)
-      list.append(card.root)
+function render() {
+  document.body.classList.toggle('compact', state.compact)
+  if (showWelcome()) {
+    if (layout.mode !== 'welcome') {
+      layout.mode = 'welcome'
+      layout.welcome = h('div', { class: 'welcome' })
+      root.replaceChildren(layout.welcome)
     }
-    updateCard(card, channel)
+    region(layout.welcome, JSON.stringify([state.service, state.update]), buildWelcome)
+  } else {
+    if (layout.mode !== 'shell') buildShell()
+    renderShell()
+  }
+  if (dialog) dialog.update()
+}
+
+function buildShell() {
+  layout.mode = 'shell'
+  layout.toggle = h(
+    'button',
+    { class: 'toggle', type: 'button', onclick: toggleSidebar, 'data-fid': 'toggle' },
+    icon('sidebar', 18)
+  )
+  layout.side = h('div', { style: 'display:contents' })
+  layout.overlay = h('div', { style: 'display:contents' })
+  layout.banners = h('div', { style: 'display:contents' })
+  layout.main = h('main', { id: 'main', tabindex: '-1' })
+  root.replaceChildren(
+    h(
+      'header',
+      { class: 'topbar' },
+      layout.toggle,
+      h('div', { class: 'brand' }, logo(26), h('span', null, 'Pear2Pear'))
+    ),
+    h(
+      'div',
+      { class: 'body' },
+      layout.side,
+      layout.overlay,
+      h('div', { class: 'content' }, layout.banners, layout.main)
+    )
+  )
+}
+
+function renderShell() {
+  const useRail = state.compact || state.rail
+  const expanded = state.compact ? state.overlay : !state.rail
+  const label = expanded ? 'Collapse sidebar' : 'Expand sidebar'
+  layout.toggle.setAttribute('aria-label', label)
+  layout.toggle.title = label
+  layout.toggle.setAttribute('aria-expanded', String(expanded))
+
+  const nav = {
+    view: state.view,
+    busy: busy(),
+    service: state.service,
+    channels: (state.channels || []).map((c) => [c.key, c.title, c.role, c.sync])
+  }
+  region(layout.side, JSON.stringify(['side', useRail, nav]), () =>
+    useRail ? buildRail() : buildSidebar(false)
+  )
+  const overlayOpen = state.compact && state.overlay
+  const opened = region(layout.overlay, JSON.stringify(['overlay', overlayOpen, nav]), () =>
+    overlayOpen ? [h('div', { class: 'scrim', onclick: closeOverlay }), buildSidebar(true)] : []
+  )
+  if (opened && overlayOpen && !layout.overlay.contains(document.activeElement)) {
+    layout.overlay.querySelector('.nav-item')?.focus()
+  }
+
+  region(layout.banners, JSON.stringify(['banners', state.service, state.update]), buildBanners)
+
+  const channel = state.view.name === 'channel' ? findChannel(state.view.key) : null
+  const mainKey = JSON.stringify([
+    state.view,
+    state.compact,
+    busy(),
+    state.fullKey,
+    state.copied,
+    channel ? state.publishing.has(channel.key) : false,
+    channel || state.channels
+  ])
+  layout.main.className = channel ? 'channel-main' : ''
+  if (region(layout.main, mainKey, () => (channel ? buildChannel(channel) : buildLibrary()))) {
+    for (const el of layout.main.querySelectorAll('[data-virtual]')) el.refresh()
   }
 }
 
-function createCard(channel) {
-  const root = document.createElement('section')
-  root.className = 'channel'
-  root.innerHTML = `
-    <div class="channel-head">
-      <h3></h3>
-      <span class="badge"></span>
-      <span class="status"></span>
-    </div>
-    <div class="row">
-      <span class="key"></span>
-      <button class="secondary copy" type="button">Copy key</button>
-    </div>
-    <table><tbody></tbody></table>`
-  root.querySelector('.key').innerText = channel.key
-  root.querySelector('.copy').onclick = () => copyKey(channel.key)
-
-  if (channel.writable) {
-    const picker = document.createElement('label')
-    picker.className = 'file-btn'
-    picker.innerHTML = 'Publish files<input type="file" multiple />'
-    const input = picker.querySelector('input')
-    input.onchange = () => publishFiles(channel.key, input)
-    root.querySelector('.row').append(picker)
-  }
-
-  return {
-    root,
-    title: root.querySelector('h3'),
-    badge: root.querySelector('.badge'),
-    status: root.querySelector('.status'),
-    files: root.querySelector('tbody'),
-    last: ''
-  }
+function navigate(view) {
+  state.view = view
+  state.fullKey = false
+  state.overlay = false
+  render()
+  layout.main?.scrollTo(0, 0)
 }
 
-function updateCard(card, channel) {
-  const snapshot = JSON.stringify(channel)
-  if (snapshot === card.last) return
-  card.last = snapshot
-
-  card.title.innerText = channel.title || 'Waiting for channel details…'
-  card.badge.innerText = channel.role === 'publisher' ? 'Publisher' : 'Subscriber'
-  card.status.innerText = describeStatus(channel)
-
-  card.files.innerHTML = ''
-  if (channel.files.length === 0) {
-    const row = card.files.insertRow()
-    row.insertCell().innerText =
-      channel.role === 'publisher' ? 'No files yet. Publish some.' : 'No files yet.'
-    row.cells[0].className = 'empty'
-    return
+function toggleSidebar() {
+  if (state.compact) {
+    state.overlay = !state.overlay
+  } else {
+    state.rail = !state.rail
+    localStorage.setItem(RAIL, state.rail ? '1' : '0')
   }
-  for (const file of channel.files) {
-    const row = card.files.insertRow()
-    row.insertCell().innerText = file.path.replace(/^\/files\//, '')
-    const size = row.insertCell()
-    size.className = 'size'
-    size.innerText = formatSize(file.size)
-    const state = row.insertCell()
-    state.className = 'state'
-    state.innerText = file.local ? 'On this device' : 'Downloading…'
-    const action = row.insertCell()
-    action.className = 'action'
-    if (file.local) {
-      const save = document.createElement('button')
-      save.className = 'secondary'
-      save.innerText = 'Save'
-      save.onclick = () => run(save, () => saveFile(channel.key, file.path))
-      action.append(save)
-    }
-  }
+  render()
 }
 
-function describeStatus(channel) {
-  const peers = channel.peers === 1 ? '1 peer' : channel.peers + ' peers'
-  if (channel.role === 'publisher') return 'Seeding to ' + peers
-  if (channel.complete) return 'Up to date · seeding to ' + peers
-  if (channel.peers === 0) return 'Looking for peers…'
-  return 'Syncing from ' + peers
+function closeOverlay() {
+  if (!state.overlay) return
+  state.overlay = false
+  render()
+  layout.toggle?.focus()
 }
 
-async function publishFiles(key, input) {
-  const files = [...input.files]
-  input.value = ''
-  try {
-    for (const file of files) {
-      showMessage('Publishing ' + file.name + '…')
-      const data = toBase64(new Uint8Array(await file.arrayBuffer()))
-      await request('publish', { key, name: file.name, data })
-    }
-    showMessage('Published ' + files.length + (files.length === 1 ? ' file.' : ' files.'))
-  } catch (err) {
-    showMessage(err.message, true)
+NARROW.addEventListener('change', (evt) => {
+  state.compact = evt.matches
+  state.overlay = false
+  render()
+})
+
+window.addEventListener('resize', () => {
+  for (const el of document.querySelectorAll('[data-virtual]')) el.refresh()
+})
+
+// --- Sidebar and rail --------------------------------------------------------------
+
+function serviceStatus(withText = true) {
+  const text = {
+    starting: 'Sharing service: Starting…',
+    connected: 'Sharing service: Connected',
+    stopped: 'Sharing service: Stopped'
+  }[state.service]
+  return h(
+    'div',
+    { class: 'service', role: 'status', title: withText ? null : text },
+    h('span', { class: 'dot ' + state.service }),
+    withText ? text : h('span', { class: 'sr-only' }, text)
+  )
+}
+
+function buildSidebar(overlay) {
+  const channels = state.channels || []
+  const item = (c) =>
+    h(
+      'button',
+      {
+        class: 'nav-item',
+        type: 'button',
+        title: displayTitle(c),
+        'data-fid': 'nav-' + c.key,
+        'aria-current': isCurrent(c.key) ? 'page' : null,
+        onclick: () => navigate({ name: 'channel', key: c.key })
+      },
+      pear(channelMark(c), 17),
+      h('span', { class: 'name' }, displayTitle(c))
+    )
+  const group = (label, list, empty) => [
+    h('div', { class: 'group-label' }, label),
+    list.length ? list.map(item) : h('div', { class: 'group-empty' }, empty)
+  ]
+  return h(
+    'nav',
+    {
+      class: 'sidebar' + (overlay ? ' overlay' : ''),
+      'aria-label': 'Channels',
+      onkeydown: overlay
+        ? (evt) => {
+            if (evt.key === 'Escape') {
+              evt.stopPropagation()
+              closeOverlay()
+            } else trapFocus(evt.currentTarget, evt)
+          }
+        : null
+    },
+    h(
+      'button',
+      {
+        class: 'nav-item',
+        type: 'button',
+        'data-fid': 'nav-library',
+        'aria-current': state.view.name === 'library' ? 'page' : null,
+        onclick: () => navigate({ name: 'library' })
+      },
+      icon('home', 17),
+      h('span', { class: 'name' }, 'Library')
+    ),
+    h(
+      'div',
+      { class: 'lists', 'data-sid': 'side-lists' },
+      group(
+        'Published',
+        channels.filter((c) => c.role === 'publisher'),
+        'Channels you create appear here.'
+      ),
+      group(
+        'Subscribed',
+        channels.filter((c) => c.role !== 'publisher'),
+        'Channels you join appear here.'
+      )
+    ),
+    h(
+      'div',
+      { class: 'actions' },
+      h(
+        'button',
+        {
+          class: 'btn primary',
+          type: 'button',
+          disabled: busy(),
+          'data-fid': 'side-create',
+          onclick: openCreate
+        },
+        icon('plus', 16),
+        'Create channel'
+      ),
+      h(
+        'button',
+        {
+          class: 'btn',
+          type: 'button',
+          disabled: busy(),
+          'data-fid': 'side-join',
+          onclick: openJoin
+        },
+        icon('link', 16),
+        'Join channel'
+      ),
+      serviceStatus()
+    )
+  )
+}
+
+function isCurrent(key) {
+  return state.view.name === 'channel' && state.view.key === key
+}
+
+function buildRail() {
+  const channels = state.channels || []
+  const tile = (c) =>
+    h(
+      'button',
+      {
+        class: 'tile' + (c.role === 'publisher' ? ' published' : ''),
+        type: 'button',
+        title: displayTitle(c),
+        'aria-label': displayTitle(c),
+        'data-fid': 'rail-' + c.key,
+        'aria-current': isCurrent(c.key) ? 'page' : null,
+        onclick: () => navigate({ name: 'channel', key: c.key })
+      },
+      initials(c),
+      c.sync === 'syncing' ? h('span', { class: 'badge', title: 'Syncing' }) : null
+    )
+  const published = channels.filter((c) => c.role === 'publisher')
+  const subscribed = channels.filter((c) => c.role !== 'publisher')
+  return h(
+    'nav',
+    { class: 'rail', 'aria-label': 'Channels' },
+    h(
+      'button',
+      {
+        class: 'tile plain',
+        type: 'button',
+        title: 'Library',
+        'aria-label': 'Library',
+        'data-fid': 'rail-library',
+        'aria-current': state.view.name === 'library' ? 'page' : null,
+        onclick: () => navigate({ name: 'library' })
+      },
+      icon('home', 18)
+    ),
+    h(
+      'div',
+      { class: 'lists', 'data-sid': 'rail-lists' },
+      published.length
+        ? [
+            h('span', { class: 'group-icon', title: 'Published' }, icon('upload', 16)),
+            published.map(tile)
+          ]
+        : null,
+      subscribed.length
+        ? [
+            h('span', { class: 'group-icon', title: 'Subscribed' }, icon('download', 16)),
+            subscribed.map(tile)
+          ]
+        : null
+    ),
+    h(
+      'button',
+      {
+        class: 'tile primary',
+        type: 'button',
+        title: 'Create channel',
+        'aria-label': 'Create channel',
+        disabled: busy(),
+        'data-fid': 'rail-create',
+        onclick: openCreate
+      },
+      icon('plus', 18)
+    ),
+    h(
+      'button',
+      {
+        class: 'tile',
+        type: 'button',
+        title: 'Join channel',
+        'aria-label': 'Join channel',
+        disabled: busy(),
+        'data-fid': 'rail-join',
+        onclick: openJoin
+      },
+      icon('link', 18)
+    ),
+    serviceStatus(false)
+  )
+}
+
+// --- Banners -----------------------------------------------------------------------
+
+function buildBanners() {
+  const banners = []
+  if (state.service === 'starting') {
+    banners.push(
+      h(
+        'div',
+        { class: 'banner neutral', role: 'status' },
+        spinner(18),
+        h(
+          'span',
+          { class: 'text' },
+          h('strong', null, 'Starting the sharing service…'),
+          ' Your library will be ready in a moment.'
+        )
+      )
+    )
   }
-}
-
-async function saveFile(key, path) {
-  const data = await request('read', { key, path })
-  if (data === null) throw new Error('That file is not on this device yet')
-  const url = URL.createObjectURL(new Blob([fromBase64(data)]))
-  const link = document.createElement('a')
-  link.href = url
-  link.download = path.split('/').pop()
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(url), 10_000)
-}
-
-async function copyKey(key) {
-  try {
-    await navigator.clipboard.writeText(key)
-    showMessage('Channel key copied.')
-  } catch {
-    showMessage('Copy failed: select the key and copy it manually.', true)
+  if (state.service === 'stopped') {
+    banners.push(
+      h(
+        'div',
+        { class: 'banner danger', role: 'alert' },
+        icon('warning', 18),
+        h(
+          'span',
+          { class: 'text' },
+          h('strong', null, 'The sharing service stopped.'),
+          ' Nothing is being shared. Quit and reopen Pear2Pear.'
+        )
+      )
+    )
   }
+  if (state.update === 'available') {
+    banners.push(
+      h(
+        'div',
+        { class: 'banner update', role: 'status' },
+        icon('upload', 18),
+        h(
+          'span',
+          { class: 'text' },
+          h('strong', null, 'An update is available.'),
+          ' Apply it when you’re ready.'
+        ),
+        h(
+          'button',
+          { class: 'btn primary', type: 'button', 'data-fid': 'apply', onclick: applyUpdate },
+          'Apply update'
+        )
+      )
+    )
+  }
+  if (state.update === 'applying') {
+    banners.push(
+      h(
+        'div',
+        { class: 'banner update', role: 'status' },
+        spinner(18),
+        h(
+          'span',
+          { class: 'text' },
+          h('strong', null, 'Applying update…'),
+          ' Keep Pear2Pear open.'
+        ),
+        h('span', { class: 'progress', 'aria-hidden': 'true' })
+      )
+    )
+  }
+  return banners
+}
+
+// --- Welcome -----------------------------------------------------------------------
+
+function buildWelcome() {
+  const point = (mark, title, text) =>
+    h('li', null, pear(mark, 22), h('strong', null, title), h('p', null, text))
+  const banner = buildBanners().filter((b) => !b.classList.contains('neutral'))
+  return [
+    h('div', { class: 'drag', 'aria-hidden': 'true' }),
+    ...banner,
+    h(
+      'main',
+      { class: 'hero' },
+      logo(128),
+      h('h1', null, 'Pear2Pear'),
+      h('div', { class: 'tagline' }, 'Sharing is pearing 🍐'),
+      h(
+        'p',
+        { class: 'intro' },
+        'Publish files to a channel, or join one with a key. No account needed.'
+      ),
+      h(
+        'div',
+        { class: 'buttons' },
+        h(
+          'button',
+          {
+            class: 'btn primary huge',
+            type: 'button',
+            disabled: busy(),
+            'data-fid': 'welcome-create',
+            onclick: openCreate
+          },
+          icon('plus', 18),
+          'Create channel'
+        ),
+        h(
+          'button',
+          {
+            class: 'btn huge',
+            type: 'button',
+            disabled: busy(),
+            'data-fid': 'welcome-join',
+            onclick: openJoin
+          },
+          icon('link', 18),
+          'Join channel'
+        )
+      ),
+      h(
+        'ul',
+        { class: 'points' },
+        point(
+          'filled',
+          'Arrives from peers',
+          'Files come directly from people sharing the channel.'
+        ),
+        point('filled', 'Stays with you', 'What you download is kept on this computer.'),
+        point(
+          'half',
+          'Keeps spreading',
+          'You pass files on, even if the publisher is away, while a peer with them is reachable.'
+        )
+      )
+    ),
+    h('div', { class: 'footer' }, serviceStatus())
+  ]
+}
+
+// --- Library -----------------------------------------------------------------------
+
+const SYNC = {
+  published: { label: 'Published', icon: 'check' },
+  ready: { label: 'Ready', icon: 'check' },
+  syncing: { label: 'Syncing', icon: 'clock' },
+  waiting: { label: 'Waiting for peers', icon: 'clock' },
+  error: { label: 'Sync error', icon: 'warning' }
+}
+
+function syncChip(sync) {
+  const { label, icon: name } = SYNC[sync]
+  return h('span', { class: 'sync ' + sync }, icon(name, 13, 2.2), label)
+}
+
+function peerIndicator(n) {
+  return h(
+    'span',
+    { class: 'peers' },
+    h('span', { class: 'dot' + (n ? '' : ' hollow') }),
+    peersText(n)
+  )
+}
+
+function buildLibrary() {
+  const channels = state.channels || []
+  const columns = state.compact
+    ? [
+        ['Channel', '54%'],
+        ['On this device', '24%'],
+        ['Status', '22%']
+      ]
+    : [
+        ['Channel', '44%'],
+        ['On this device', '18%'],
+        ['Peers', '20%'],
+        ['Status', '18%']
+      ]
+  const row = (c) =>
+    h(
+      'tr',
+      null,
+      h(
+        'th',
+        { scope: 'row' },
+        h(
+          'div',
+          { class: 'channel-cell' },
+          pear(channelMark(c), 26),
+          h(
+            'div',
+            { class: 'names' },
+            h(
+              'button',
+              {
+                class: 'channel-link',
+                type: 'button',
+                'data-fid': 'lib-' + c.key,
+                onclick: () => navigate({ name: 'channel', key: c.key })
+              },
+              displayTitle(c)
+            ),
+            h('span', { class: 'sub' }, c.role === 'publisher' ? 'You publish' : 'Subscribed')
+          )
+        )
+      ),
+      h('td', { class: 'muted' }, localCount(c)),
+      state.compact ? null : h('td', null, peerIndicator(c.peers)),
+      h('td', null, syncChip(c.sync))
+    )
+  return [
+    h(
+      'div',
+      { class: 'page-head' },
+      h('h1', null, 'Library'),
+      h(
+        'p',
+        { class: 'help' },
+        'Downloaded files stay on this computer. While Pear2Pear runs, you help pass them on.'
+      )
+    ),
+    channels.length
+      ? h(
+          'div',
+          { class: 'table-wrap' },
+          h(
+            'table',
+            { class: 'library' },
+            h(
+              'colgroup',
+              null,
+              columns.map(([, width]) => h('col', { style: { width } }))
+            ),
+            h(
+              'thead',
+              null,
+              h(
+                'tr',
+                null,
+                columns.map(([name]) => h('th', { scope: 'col' }, name))
+              )
+            ),
+            h('tbody', null, channels.map(row))
+          )
+        )
+      : null
+  ]
+}
+
+// --- Channel -----------------------------------------------------------------------
+
+function buildChannel(c) {
+  const publisher = c.role === 'publisher'
+  const parts = [channelHead(c), keyBar(c)]
+
+  let line
+  if (publisher) {
+    line = c.files.length
+      ? 'Subscribers receive files from you and from each other. A connected peer may not have every file yet.'
+      : 'Copy the key and send it to your subscribers.'
+  } else if (c.sync === 'error') {
+    line = 'Other files arrive only when sync works again and a peer who has them is reachable.'
+  } else if (!c.title) {
+    line = 'The channel name and files appear once a peer who has them is reachable.'
+  } else if (c.files.length === 0) {
+    line = 'New files arrive on their own.'
+  } else if (c.sync === 'ready') {
+    line =
+      'These files stay on this computer, even if the publisher goes offline. While Pear2Pear is running, you help pass them on.'
+  } else {
+    line = 'Files arrive from peers who have them. Some are not on this computer yet.'
+  }
+  parts.push(h('p', { class: 'help' }, line))
+
+  if (c.sync === 'error') {
+    parts.push(
+      h(
+        'div',
+        { class: 'callout', role: 'alert' },
+        icon('warning', 18),
+        h(
+          'span',
+          null,
+          h('strong', null, 'Couldn’t sync this channel.'),
+          ' Files already on this device can still be saved.'
+        )
+      )
+    )
+  }
+
+  if (c.files.length) parts.push(fileTable(c))
+  else if (publisher) {
+    parts.push(
+      emptyState(
+        'No files yet',
+        'Add the files you want subscribers to receive. You can choose several at once.',
+        publishButton(c, 'empty-publish')
+      )
+    )
+  } else if (!c.title && c.peers === 0) {
+    parts.push(
+      emptyState(
+        'Waiting for peers',
+        'Pear2Pear is still looking. It helps if the publisher or another subscriber has Pear2Pear open.'
+      )
+    )
+  } else {
+    parts.push(emptyState('No files yet', 'New files appear here when the publisher adds them.'))
+  }
+  return parts
+}
+
+function channelHead(c) {
+  return h(
+    'div',
+    { class: 'channel-head' },
+    h(
+      'div',
+      { class: 'titles' },
+      h('h1', null, displayTitle(c)),
+      h(
+        'div',
+        { class: 'chips' },
+        h('span', { class: 'role' }, c.role === 'publisher' ? 'You publish' : 'Subscribed'),
+        peerIndicator(c.peers),
+        syncChip(c.sync)
+      )
+    ),
+    c.role === 'publisher' ? publishButton(c, 'publish') : null
+  )
+}
+
+function publishButton(c, fid) {
+  return h(
+    'button',
+    {
+      class: 'btn primary large',
+      type: 'button',
+      disabled: busy() || state.publishing.has(c.key),
+      'data-fid': fid,
+      onclick: () => publishFiles(c.key)
+    },
+    icon('upload', 18),
+    'Publish files'
+  )
+}
+
+function keyBar(c) {
+  const full = state.fullKey
+  const copied = state.copied === c.key
+  return h(
+    'div',
+    { class: 'keybar' + (full ? ' expanded' : '') },
+    icon('key', 16),
+    h('span', { class: 'label' }, 'Channel key'),
+    h(
+      'span',
+      { class: 'key', 'aria-label': full ? null : 'Channel key ' + c.key },
+      full ? c.key : shortKey(c.key)
+    ),
+    h(
+      'button',
+      {
+        class: 'btn link',
+        type: 'button',
+        'aria-expanded': String(full),
+        'data-fid': 'showkey',
+        onclick: () => {
+          state.fullKey = !state.fullKey
+          render()
+        }
+      },
+      full ? 'Hide' : state.compact ? 'Show' : 'Show full key'
+    ),
+    h(
+      'button',
+      {
+        class: 'btn',
+        type: 'button',
+        'data-fid': 'copykey',
+        onclick: () => copyKey(c.key)
+      },
+      icon(copied ? 'check' : 'copy', 16),
+      copied ? 'Copied' : 'Copy key'
+    )
+  )
+}
+
+function emptyState(title, text, action) {
+  return h(
+    'div',
+    { class: 'empty' },
+    pear('dashed', 44),
+    h('h2', null, title),
+    h('p', null, text),
+    action || null
+  )
+}
+
+// File table; virtualized above VIRTUAL_ABOVE rows (aria-rowcount keeps the real count).
+function fileTable(c) {
+  const files = c.files
+  const compact = state.compact
+  const columns = compact
+    ? [
+        ['File', '62%'],
+        ['Size', '20%'],
+        ['Actions', '18%', true]
+      ]
+    : [
+        ['File', '52%'],
+        ['Size', '12%'],
+        ['Availability', '18%'],
+        ['Actions', '18%', true]
+      ]
+  const tbody = h('tbody')
+  const wrap = h(
+    'div',
+    { class: 'table-wrap files-wrap', 'data-sid': 'files-' + c.key },
+    h(
+      'table',
+      { class: 'files', 'aria-rowcount': String(files.length + 1) },
+      h(
+        'colgroup',
+        null,
+        columns.map(([, width]) => h('col', { style: { width } }))
+      ),
+      h(
+        'thead',
+        null,
+        h(
+          'tr',
+          { 'aria-rowindex': '1' },
+          columns.map(([name, , hidden]) =>
+            h('th', { scope: 'col' }, hidden ? h('span', { class: 'sr-only' }, name) : name)
+          )
+        )
+      ),
+      tbody
+    )
+  )
+  const row = (file, i) => fileRow(c, file, i, compact)
+
+  if (files.length <= VIRTUAL_ABOVE) {
+    tbody.append(...files.map(row))
+    return wrap
+  }
+
+  const rowHeight = compact ? 62 : 57
+  const head = 38
+  const spacer = (height) =>
+    height > 0
+      ? h(
+          'tr',
+          { class: 'spacer', 'aria-hidden': 'true' },
+          h('td', { colspan: String(columns.length), style: { height: height + 'px' } })
+        )
+      : null
+  let last = ''
+  wrap.dataset.virtual = ''
+  wrap.refresh = () => {
+    const first = Math.max(0, Math.floor((wrap.scrollTop - head) / rowHeight) - 10)
+    const end = Math.min(files.length, first + Math.ceil(wrap.clientHeight / rowHeight) + 20)
+    if (first + ':' + end === last) return
+    last = first + ':' + end
+    tbody.replaceChildren(
+      ...[
+        spacer(first * rowHeight),
+        ...files.slice(first, end).map((file, j) => row(file, first + j)),
+        spacer((files.length - end) * rowHeight)
+      ].filter(Boolean)
+    )
+  }
+  wrap.addEventListener('scroll', wrap.refresh, { passive: true })
+  tbody.append(spacer(files.length * rowHeight)) // full height, so scroll position restores
+  return wrap
+}
+
+function availability(c, file) {
+  if (file.local) return { mark: 'filled', text: 'On this device' }
+  if (c.peers === 0) return { mark: 'dashed', text: 'Waiting for a peer' }
+  return { mark: 'outline', text: 'Not here yet' }
+}
+
+function middleTruncate(name) {
+  const ext = /\.[^.]{1,8}$/.exec(name)
+  const tail = Math.min(name.length, (ext ? ext[0].length : 0) + 4)
+  if (name.length <= tail + 8) return h('span', { class: 'file-name', title: name }, name)
+  return h(
+    'span',
+    { class: 'file-name', title: name },
+    h('span', { class: 'start' }, name.slice(0, -tail)),
+    h('span', { class: 'end' }, name.slice(-tail))
+  )
+}
+
+function fileRow(c, file, index, compact) {
+  const name = fileName(file.path)
+  const avail = availability(c, file)
+  const save = file.local
+    ? h(
+        'button',
+        {
+          class: 'btn' + (compact ? ' icon-only' : ''),
+          type: 'button',
+          disabled: busy(),
+          title: compact ? 'Save a copy…' : null,
+          'aria-label': 'Save a copy of ' + name,
+          'data-fid': 'save-' + file.path,
+          onclick: () => saveFile(c.key, file.path)
+        },
+        icon('download', 16),
+        compact ? null : 'Save a copy…'
+      )
+    : null
+  return h(
+    'tr',
+    { class: 'file-row' + (file.local ? '' : ' absent'), 'aria-rowindex': String(index + 2) },
+    h(
+      'td',
+      null,
+      h(
+        'div',
+        { class: 'file-cell' },
+        pear(avail.mark, 20),
+        h(
+          'div',
+          { class: 'names' },
+          middleTruncate(name),
+          compact ? h('span', { class: 'sub' }, avail.text) : null
+        )
+      )
+    ),
+    h('td', { class: 'muted' }, formatSize(file.size)),
+    compact ? null : h('td', { class: 'muted' }, avail.text),
+    h('td', { class: 'actions' }, save)
+  )
 }
 
 function formatSize(bytes) {
-  if (bytes < 1024) return bytes + ' B'
-  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB'
-  return (bytes / 1024 / 1024).toFixed(1) + ' MB'
-}
-
-function toBase64(bytes) {
-  let binary = ''
-  for (let i = 0; i < bytes.length; i += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  if (bytes < 1000) return bytes + ' B'
+  const units = ['KB', 'MB', 'GB', 'TB']
+  let value = bytes / 1000
+  let unit = 0
+  while (value >= 1000 && unit < units.length - 1) {
+    value /= 1000
+    unit++
   }
-  return btoa(binary)
+  return (value < 10 ? value.toFixed(1) : Math.round(value)) + ' ' + units[unit]
 }
 
-function fromBase64(text) {
-  const binary = atob(text)
-  const bytes = new Uint8Array(binary.length)
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
-  return bytes
+// --- Actions -----------------------------------------------------------------------
+
+let copiedTimer = null
+
+async function copyKey(key) {
+  try {
+    await bridge.writeClipboard(key)
+  } catch {
+    toast({
+      kind: 'error',
+      title: 'Couldn’t copy the key',
+      detail: 'Show the full key and copy it.'
+    })
+    return
+  }
+  state.copied = key
+  clearTimeout(copiedTimer)
+  copiedTimer = setTimeout(() => {
+    state.copied = null
+    render()
+  }, 2000)
+  render()
+  toast({ title: 'Channel key copied', detail: 'Paste it to someone you want to subscribe.' })
+}
+
+async function publishFiles(key) {
+  if (busy() || state.publishing.has(key)) return
+  const paths = await bridge.pickFiles()
+  if (!paths.length) return
+  state.publishing.add(key)
+  render()
+  const n = paths.length
+  const progress = toast({
+    kind: 'progress',
+    title: 'Adding ' + n + plural(n, ' file…', ' files…')
+  })
+  try {
+    const { added, failed } = await request('publishFiles', { key, paths })
+    if (added.length) announce('Added ' + added.length + plural(added.length, ' file', ' files'))
+    if (failed.length) {
+      publishFailed(
+        key,
+        failed.map((f) => f.name)
+      )
+    }
+  } catch {
+    publishFailed(
+      key,
+      paths.map((p) => p.split(/[\\/]/).pop())
+    )
+  } finally {
+    progress.close()
+    state.publishing.delete(key)
+    render()
+  }
+}
+
+function publishFailed(key, names) {
+  const n = names.length
+  const t = toast({
+    kind: 'error',
+    title: 'Couldn’t publish ' + n + plural(n, ' file', ' files'),
+    detail: names.join(', ') + plural(n, ' wasn’t added.', ' weren’t added.'),
+    actions: [{ label: 'Try again', run: () => (t.close(), publishFiles(key)) }]
+  })
+}
+
+async function saveFile(key, path) {
+  if (busy()) return
+  const name = fileName(path)
+  const dest = await bridge.chooseSavePath(name)
+  if (!dest) return
+  try {
+    await request('saveFile', { key, path, dest })
+    toast({ title: 'Copy saved', detail: name })
+  } catch {
+    const t = toast({
+      kind: 'error',
+      title: 'Couldn’t save the file',
+      detail: 'Choose another folder and try again.',
+      actions: [{ label: 'Dismiss', run: () => t.close() }]
+    })
+  }
+}
+
+// --- Toasts and announcements -----------------------------------------------------
+
+function toast({ kind = 'ok', title, detail, actions = [] }) {
+  const mark =
+    kind === 'error'
+      ? icon('warning', 18)
+      : kind === 'progress'
+        ? spinner(18)
+        : icon('check', 18, 2.2)
+  const el = h(
+    'div',
+    { class: 'toast ' + kind, role: kind === 'error' ? 'alert' : 'status' },
+    mark,
+    h(
+      'div',
+      { class: 'text' },
+      h('strong', null, title),
+      detail ? h('span', { class: 'detail' }, detail) : null
+    ),
+    actions.map(({ label, run }) =>
+      h('button', { class: 'btn', type: 'button', onclick: run }, label)
+    ),
+    // Errors stay until dismissed; give them a way out when no Dismiss action is offered.
+    kind === 'error' && !actions.some((a) => a.label === 'Dismiss')
+      ? h(
+          'button',
+          {
+            class: 'btn link icon-only',
+            type: 'button',
+            'aria-label': 'Dismiss',
+            title: 'Dismiss',
+            onclick: () => close()
+          },
+          icon('close', 16)
+        )
+      : null
+  )
+  toastLayer.append(el)
+  function close() {
+    el.remove()
+  }
+  if (kind === 'ok') setTimeout(close, 4000)
+  return { close }
+}
+
+function announce(text) {
+  live.textContent = ''
+  setTimeout(() => (live.textContent = text), 50)
+}
+
+// --- Dialogs -----------------------------------------------------------------------
+
+let dialog = null
+
+function openDialog() {
+  const opener = document.activeElement
+  const panel = h('div', {
+    class: 'dialog',
+    role: 'dialog',
+    'aria-modal': 'true',
+    'aria-labelledby': 'dialog-title'
+  })
+  const scrim = h('div', { class: 'dialog-scrim' }, panel)
+  panel.addEventListener('keydown', (evt) => {
+    if (evt.key === 'Escape') {
+      evt.preventDefault()
+      evt.stopPropagation()
+      closeDialog()
+    } else trapFocus(panel, evt)
+  })
+  dialogLayer.append(scrim)
+  dialog = {
+    panel,
+    scrim,
+    openerId: opener?.dataset?.fid,
+    update: () => {},
+    onclose: null
+  }
+  return dialog
+}
+
+function setDialog(d, children, focus) {
+  if (d !== dialog) return
+  d.update = () => {}
+  d.panel.replaceChildren(...children.flat().filter(Boolean))
+  ;(focus || d.panel.querySelector('input, textarea, button:not([disabled])'))?.focus()
+}
+
+function closeDialog() {
+  if (!dialog) return
+  const { scrim, openerId, onclose } = dialog
+  dialog = null
+  scrim.remove()
+  if (onclose) onclose()
+  const opener = openerId && byFid(document, openerId)
+  ;(opener || layout.main || document.body).focus?.()
+}
+
+const title = (text) => h('h2', { id: 'dialog-title' }, text)
+const para = (text) => h('p', null, text)
+const footer = (...buttons) => h('div', { class: 'footer' }, buttons)
+const button = (label, onclick, primary = false, extra = {}) =>
+  h(
+    'button',
+    { class: 'btn large' + (primary ? ' primary' : ''), type: 'button', onclick, ...extra },
+    label
+  )
+
+function showError(el, message) {
+  el.replaceChildren(...(message ? [icon('warning', 16), message] : []))
+  el.hidden = !message
+}
+
+// Create channel
+
+function openCreate() {
+  if (busy() || dialog) return
+  createForm(openDialog(), '')
+}
+
+function createForm(d, value) {
+  let attempted = false
+  const input = h('input', {
+    class: 'input',
+    id: 'create-title',
+    type: 'text',
+    value,
+    placeholder: 'For example, Pottery Workshop',
+    autocomplete: 'off',
+    spellcheck: false,
+    'aria-describedby': 'create-hint create-error'
+  })
+  const hint = h('div', { class: 'hint', id: 'create-hint' })
+  const error = h('div', { class: 'error', id: 'create-error', role: 'alert' })
+  const submit = h('button', { class: 'btn large primary', type: 'submit' }, 'Create channel')
+  const check = () => {
+    const text = input.value.trim()
+    hint.textContent = text.length + ' of ' + MAX_TITLE + ' characters'
+    let message = ''
+    if (text.length > MAX_TITLE) message = 'Use 60 characters or fewer.'
+    else if (attempted && !text) message = 'Enter a channel title.'
+    showError(error, message)
+    input.classList.toggle('invalid', Boolean(message))
+    input.setAttribute('aria-invalid', String(Boolean(message)))
+    submit.disabled = busy()
+    return text && text.length <= MAX_TITLE ? text : null
+  }
+  input.addEventListener('input', check)
+  const form = h(
+    'form',
+    {
+      class: 'field',
+      onsubmit: (evt) => {
+        evt.preventDefault()
+        attempted = true
+        const text = check()
+        if (!text || busy()) return input.focus()
+        createRun(d, text)
+      }
+    },
+    h('label', { for: 'create-title' }, 'Channel title'),
+    h('div', { class: 'row' }, input),
+    hint,
+    error,
+    footer(button('Cancel', closeDialog), submit)
+  )
+  setDialog(
+    d,
+    [
+      title('Create a channel'),
+      para('A channel is a set of files that you publish. Only you can add to it.'),
+      form
+    ],
+    input
+  )
+  d.update = check
+  check()
+}
+
+async function createRun(d, text) {
+  const firstRun = (state.channels || []).length === 0
+  setDialog(d, [
+    title('Create a channel'),
+    h('div', { class: 'status-line', role: 'status' }, spinner(20), 'Creating your channel…'),
+    footer(button('Cancel', closeDialog, false, { disabled: true }))
+  ])
+  let key
+  try {
+    key = await request('create', { title: text })
+  } catch {
+    setDialog(d, [
+      title('Couldn’t create the channel'),
+      para('Nothing was created. Try again.'),
+      footer(
+        button('Cancel', closeDialog),
+        button('Try again', () => createRun(d, text), true)
+      )
+    ])
+    return
+  }
+  state.view = { name: 'channel', key }
+  state.fullKey = false
+  render()
+  if (d !== dialog) return
+  const copy = button('Copy channel key', async () => {
+    await bridge.writeClipboard(key)
+    copy.replaceChildren(icon('check', 16), 'Copied')
+    setTimeout(() => copy.replaceChildren(icon('copy', 16), 'Copy channel key'), 2000)
+  })
+  copy.prepend(icon('copy', 16))
+  d.onclose = () => {
+    navigate({ name: 'channel', key })
+    if (firstRun) toast({ title: 'Your channel is ready', detail: 'Copy the key to share it.' })
+  }
+  setDialog(
+    d,
+    [
+      title('Your channel is ready'),
+      para(
+        'Share this key with the people you want to subscribe. Anyone who has it can join, so send it only to them.'
+      ),
+      h('div', { class: 'keybox', 'aria-label': 'Channel key' }, key),
+      footer(copy, button('Open channel', closeDialog, true))
+    ],
+    null
+  )
+}
+
+// Join channel
+
+const normalizeKey = (text) =>
+  String(text)
+    .replace(/\s+/g, '')
+    .replace(/^pear2pear:\/\//i, '')
+    .toLowerCase()
+
+function openJoin() {
+  if (busy() || dialog) return
+  joinForm(openDialog(), '')
+}
+
+function joinForm(d, value) {
+  let touched = Boolean(value)
+  const input = h('textarea', {
+    class: 'input',
+    id: 'join-key',
+    rows: 2,
+    placeholder: '64-character key',
+    autocomplete: 'off',
+    spellcheck: false,
+    'aria-describedby': 'join-hint join-error'
+  })
+  input.value = value
+  const hint = h('div', { class: 'hint', id: 'join-hint' })
+  const error = h('div', { class: 'error', id: 'join-error', role: 'alert' })
+  const submit = h('button', { class: 'btn large primary', type: 'submit' }, 'Join channel')
+  const check = () => {
+    const key = normalizeKey(input.value)
+    hint.textContent = key.length + ' of 64 characters'
+    let message = ''
+    const known = KEY_RE.test(key) && Boolean(findChannel(key))
+    if (/[^0-9a-f]/.test(key)) message = 'Keys use only 0–9 and a–f.'
+    else if (touched && key.length > 0 && key.length !== 64) {
+      message = 'A channel key has 64 characters. This one has ' + key.length + '.'
+    } else if (known) message = 'This channel is already in your library.'
+    showError(error, message)
+    input.classList.toggle('invalid', Boolean(message))
+    input.setAttribute('aria-invalid', String(Boolean(message)))
+    submit.disabled = busy() || !KEY_RE.test(key) || known
+    return submit.disabled ? null : key
+  }
+  const insert = (text) => {
+    input.value = normalizeKey(text)
+    touched = true
+    check()
+    input.focus()
+  }
+  input.addEventListener('input', check)
+  input.addEventListener('blur', () => {
+    touched = true
+    check()
+  })
+  input.addEventListener('paste', (evt) => {
+    evt.preventDefault()
+    insert(evt.clipboardData.getData('text'))
+  })
+  const form = h(
+    'form',
+    {
+      class: 'field',
+      onsubmit: (evt) => {
+        evt.preventDefault()
+        touched = true
+        const key = check()
+        if (key) joinRun(d, key)
+      }
+    },
+    h('label', { for: 'join-key' }, 'Channel key'),
+    h(
+      'div',
+      { class: 'row' },
+      input,
+      h(
+        'button',
+        {
+          class: 'btn large',
+          type: 'button',
+          onclick: async () => insert(await bridge.readClipboard())
+        },
+        icon('paste', 16),
+        'Paste'
+      )
+    ),
+    hint,
+    error,
+    footer(button('Cancel', closeDialog), submit)
+  )
+  input.addEventListener('keydown', (evt) => {
+    if (evt.key === 'Enter' && !evt.shiftKey) {
+      evt.preventDefault()
+      form.requestSubmit()
+    }
+  })
+  setDialog(
+    d,
+    [title('Join a channel'), para('Paste the channel key you were given.'), form],
+    input
+  )
+  d.update = check
+  check()
+}
+
+async function joinRun(d, key) {
+  setDialog(d, [
+    title('Looking for the channel'),
+    h(
+      'div',
+      { class: 'status-line', role: 'status' },
+      spinner(20),
+      'Looking for peers who have this channel… This can take a moment.'
+    ),
+    h('div', { class: 'mono muted' }, shortKey(key)),
+    footer(button('Close', closeDialog))
+  ])
+  try {
+    await request('subscribe', { key })
+  } catch {
+    setDialog(d, [
+      title('Couldn’t join this channel'),
+      para('Something went wrong while joining. Your key is still here.'),
+      h('div', { class: 'keybox' }, key),
+      footer(
+        button('Cancel', closeDialog),
+        button('Try again', () => joinRun(d, key), true)
+      )
+    ])
+    return
+  }
+  state.view = { name: 'channel', key }
+  state.fullKey = false
+  render()
+  if (d !== dialog) return
+
+  // Closing doesn't cancel: the channel is in the library and keeps syncing.
+  const started = Date.now()
+  let step = 'discovering'
+  const watch = () => {
+    const c = findChannel(key)
+    if (!c) return
+    if (c.title) {
+      if (step !== 'subscribed') joinSubscribed(d, key)
+      step = 'subscribed'
+    } else if (step === 'discovering' && c.peers === 0 && Date.now() - started > 10_000) {
+      step = 'waiting'
+      joinWaiting(d, key)
+      d.update = watch
+    }
+  }
+  d.update = watch
+  setTimeout(() => dialog === d && render(), 10_500)
+  watch()
+}
+
+function joinWaiting(d, key) {
+  setDialog(d, [
+    title('Waiting for peers'),
+    para(
+      'No one with this channel is reachable right now. Pear2Pear keeps looking, and the channel is in your library while it does.'
+    ),
+    para(
+      'Ask the publisher or another subscriber to open Pear2Pear, and check that the key is correct.'
+    ),
+    footer(
+      button('Back to library', () => {
+        closeDialog()
+        navigate({ name: 'library' })
+      }),
+      button(
+        'View channel',
+        () => {
+          closeDialog()
+          navigate({ name: 'channel', key })
+        },
+        true
+      )
+    )
+  ])
+}
+
+function joinSubscribed(d, key) {
+  const c = findChannel(key)
+  const peers = h('span')
+  setDialog(d, [
+    title('You’re subscribed'),
+    h(
+      'div',
+      { class: 'center' },
+      pear('filled', 40),
+      h('strong', { class: 'channel-link', style: { cursor: 'default' } }, displayTitle(c)),
+      peers
+    ),
+    para('Files download on their own. As they arrive, you help pass them to others.'),
+    footer(
+      button(
+        'View channel',
+        () => {
+          closeDialog()
+          navigate({ name: 'channel', key })
+        },
+        true
+      )
+    )
+  ])
+  d.update = () => {
+    const now = findChannel(key)
+    if (now) peers.replaceChildren(peerIndicator(now.peers))
+  }
+  d.update()
+}
+
+// --- Keyboard ----------------------------------------------------------------------
+
+document.addEventListener('keydown', (evt) => {
+  const mod = bridge.platform === 'darwin' ? evt.metaKey : evt.ctrlKey
+  if (mod && !evt.altKey) {
+    const key = evt.key.toLowerCase()
+    if (key === 'n' && !evt.shiftKey) {
+      evt.preventDefault()
+      openCreate()
+      return
+    }
+    if (key === 'j' && !evt.shiftKey) {
+      evt.preventDefault()
+      openJoin()
+      return
+    }
+    if (key === 'c' && evt.shiftKey && state.view.name === 'channel' && !dialog) {
+      evt.preventDefault()
+      copyKey(state.view.key)
+      return
+    }
+  }
+  if (evt.key === 'Escape' && !dialog) {
+    if (state.overlay) closeOverlay()
+    else if (state.view.name === 'channel' && layout.mode === 'shell') {
+      navigate({ name: 'library' })
+      layout.main.querySelector('h1')?.focus?.()
+    }
+  }
+})
+
+// --- Start -------------------------------------------------------------------------
+
+render()
+
+try {
+  await bridge.startWorker(MAIN_WORKER)
+  setChannels(await request('list'))
+} catch (err) {
+  console.error('worker failed to start:', err)
+  if (state.service !== 'connected') serviceStopped()
 }

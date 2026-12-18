@@ -9,6 +9,11 @@ contextBridge.exposeInMainWorld('bridge', {
   pkg() {
     return ipcRenderer.sendSync('pkg')
   },
+  platform: process.platform,
+  pickFiles: () => ipcRenderer.invoke('app:pickFiles'),
+  chooseSavePath: (name) => ipcRenderer.invoke('app:chooseSavePath', name),
+  readClipboard: () => ipcRenderer.invoke('app:readClipboard'),
+  writeClipboard: (text) => ipcRenderer.invoke('app:writeClipboard', text),
   applyUpdate: () => ipcRenderer.invoke('pear:applyUpdate'),
   appAfterUpdate: () => ipcRenderer.invoke('app:afterUpdate'),
   startWorker: (specifier) => ipcRenderer.invoke('pear:startWorker', specifier),
