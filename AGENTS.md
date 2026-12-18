@@ -18,7 +18,8 @@ are runtime-agnostic with no builtins, shared by the worker and a future CLI. Th
 worker uses the updater's corestore and swarm for channels, and does all disk I/O
 (`bare-fs`). The renderer is plain ES modules with no build step (`renderer/app.js`,
 `renderer/lib/`, `renderer/styles/tokens.css` = the design tokens, bundled OFL fonts
-in `renderer/fonts/`); brand masters live in `assets/brand/`.
+in `renderer/fonts/`, logos in `renderer/brand/`); brand masters (logos, channel
+icons, tray icons) live in `assets/brand/`.
 
 ## Commands
 
@@ -53,6 +54,10 @@ well-formed key committed.
 - Feed protocol `pear2pear:` + JSON (`{id, cmd, args}` → `{id, ok, result|error}`, plus
   `{event}` pushes): `renderer/app.js` ↔ the `commands` table in `workers/main.js`;
   the `sync` values (`published|waiting|syncing|ready|error`) ↔ `SYNC` in the renderer
+- Channel icon keys: `ICONS` in `lib/channel.js` ↔ `CHANNEL_ICONS` in
+  `renderer/lib/icons.js`. The key is stored in each channel's `/channel.json`, which
+  subscribers replicate, so renaming a key changes published channels (unknown keys
+  fall back to `default`)
 - `app:*` IPC (native pickers, clipboard): `ipcMain.handle` in `electron/main.js` ↔
   `electron/preload.js` ↔ `bridge.*` calls in the renderer
 - Node builtins used under `workers/` ↔ `package.json#imports`: Bare has no `events`,

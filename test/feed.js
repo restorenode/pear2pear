@@ -27,7 +27,7 @@ async function main() {
   const { bootstrap } = testnet
 
   const teacher = await startPeer('teacher', bootstrap)
-  const key = await teacher.feed.create('Workshop 1')
+  const key = await teacher.feed.create('Workshop 1', 'code')
   await teacher.feed.publish(key, 'welcome.md', Buffer.from('# Welcome\n'))
   assert((await teacher.feed.list())[0].title === 'Workshop 1', 'teacher sees its channel')
 
@@ -54,6 +54,11 @@ async function main() {
     fs.createWriteStream(copy)
   )
   assert(fs.readFileSync(copy).equals(fs.readFileSync(source)), 'saved copy matches the original')
+
+  await waitFor(student.feed, (c) => c.icon === 'code', 'student sees the publisher icon')
+  const other = await teacher.feed.create('Odd icon', 'not-an-icon')
+  const odd = (await teacher.feed.list()).find((c) => c.key === other)
+  assert(odd.icon === 'default', 'unknown icon keys fall back to default')
 
   let tooLong = null
   await teacher.feed.create('x'.repeat(61)).catch((err) => (tooLong = err))

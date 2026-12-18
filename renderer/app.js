@@ -1,5 +1,5 @@
 import { h, region, trapFocus, byFid } from './lib/dom.js'
-import { icon, pear, logo, spinner } from './lib/icons.js'
+import { icon, pear, logo, spinner, channelGlyph, CHANNEL_ICONS } from './lib/icons.js'
 
 const bridge = window.bridge
 const decoder = new TextDecoder('utf-8')
@@ -44,17 +44,31 @@ function peersText(n) {
   return n + plural(n, ' peer connected', ' peers connected')
 }
 
-function channelMark(c) {
-  if (c.sync === 'published' || c.sync === 'ready') return 'filled'
-  if (c.sync === 'waiting' && !c.title) return 'dashed'
-  return 'half'
+// Sync badge on a channel icon: none for published/ready (design handoff).
+const BADGE = {
+  syncing: 'Syncing: getting files from other peers.',
+  waiting: 'Waiting for peers: no one with this channel is reachable right now.',
+  error: 'Sync error: Pear2Pear couldn’t update this channel.'
 }
 
-function initials(c) {
-  const words = displayTitle(c).split(/\s+/).filter(Boolean)
-  const first = Array.from(words[0] || '?')
-  const second = words[1] ? Array.from(words[1])[0] : first[1] || ''
-  return (first[0] + second).toUpperCase()
+// The parent control names the state, so the badge itself is aria-hidden.
+function channelIcon(c, size) {
+  const badge = BADGE[c.sync]
+  return h(
+    'span',
+    { class: 'ci' },
+    channelGlyph(c.icon, size),
+    badge ? h('span', { class: 'badge ' + c.sync, 'aria-hidden': 'true', title: badge }) : null
+  )
+}
+
+function channelLabel(c) {
+  const role = c.role === 'publisher' ? 'published by you' : 'subscribed'
+  return displayTitle(c) + ', ' + role + ', ' + SYNC[c.sync].label.toLowerCase()
+}
+
+function well(c, size) {
+  return h('span', { class: 'well' + (size >= 24 ? ' large' : '') }, channelIcon(c, size))
 }
 
 function localCount(c) {
@@ -189,7 +203,11 @@ function render() {
       layout.welcome = h('div', { class: 'welcome' })
       root.replaceChildren(layout.welcome)
     }
-    region(layout.welcome, JSON.stringify([state.service, state.update]), buildWelcome)
+    region(
+      layout.welcome,
+      JSON.stringify([state.service, state.update, state.compact]),
+      buildWelcome
+    )
   } else {
     if (layout.mode !== 'shell') buildShell()
     renderShell()
@@ -213,7 +231,7 @@ function buildShell() {
       'header',
       { class: 'topbar' },
       layout.toggle,
-      h('div', { class: 'brand' }, logo(26), h('span', null, 'Pear2Pear'))
+      h('div', { class: 'brand' }, logo('top', 32), h('span', null, 'Pear2Pear'))
     ),
     h(
       'div',
@@ -327,12 +345,13 @@ function buildSidebar(overlay) {
       {
         class: 'nav-item',
         type: 'button',
-        title: displayTitle(c),
+        title: channelLabel(c),
+        'aria-label': channelLabel(c),
         'data-fid': 'nav-' + c.key,
         'aria-current': isCurrent(c.key) ? 'page' : null,
         onclick: () => navigate({ name: 'channel', key: c.key })
       },
-      pear(channelMark(c), 17),
+      channelIcon(c, 18),
       h('span', { class: 'name' }, displayTitle(c))
     )
   const group = (label, list, empty) => [
@@ -421,16 +440,15 @@ function buildRail() {
     h(
       'button',
       {
-        class: 'tile' + (c.role === 'publisher' ? ' published' : ''),
+        class: 'tile ' + (c.role === 'publisher' ? 'published' : 'subscribed'),
         type: 'button',
-        title: displayTitle(c),
-        'aria-label': displayTitle(c),
+        title: channelLabel(c),
+        'aria-label': channelLabel(c),
         'data-fid': 'rail-' + c.key,
         'aria-current': isCurrent(c.key) ? 'page' : null,
         onclick: () => navigate({ name: 'channel', key: c.key })
       },
-      initials(c),
-      c.sync === 'syncing' ? h('span', { class: 'badge', title: 'Syncing' }) : null
+      channelIcon(c, 20)
     )
   const published = channels.filter((c) => c.role === 'publisher')
   const subscribed = channels.filter((c) => c.role !== 'publisher')
@@ -581,7 +599,7 @@ function buildWelcome() {
     h(
       'main',
       { class: 'hero' },
-      logo(128),
+      logo('hero', state.compact ? 80 : 128),
       h('h1', null, 'Pear2Pear'),
       h('div', { class: 'tagline' }, 'Sharing is pearing 🍐'),
       h(
@@ -685,7 +703,7 @@ function buildLibrary() {
         h(
           'div',
           { class: 'channel-cell' },
-          pear(channelMark(c), 26),
+          well(c, 20),
           h(
             'div',
             { class: 'names' },
@@ -816,7 +834,7 @@ function channelHead(c) {
     h(
       'div',
       { class: 'titles' },
-      h('h1', null, displayTitle(c)),
+      h('div', { class: 'title-row' }, well(c, 24), h('h1', null, displayTitle(c))),
       h(
         'div',
         { class: 'chips' },
@@ -1253,8 +1271,9 @@ function openCreate() {
   createForm(openDialog(), '')
 }
 
-function createForm(d, value) {
+function createForm(d, value, chosen = 'default') {
   let attempted = false
+  const picker = iconPicker(chosen)
   const input = h('input', {
     class: 'input',
     id: 'create-title',
@@ -1290,13 +1309,14 @@ function createForm(d, value) {
         attempted = true
         const text = check()
         if (!text || busy()) return input.focus()
-        createRun(d, text)
+        createRun(d, text, picker.value())
       }
     },
     h('label', { for: 'create-title' }, 'Channel title'),
     h('div', { class: 'row' }, input),
     hint,
     error,
+    picker.el,
     footer(button('Cancel', closeDialog), submit)
   )
   setDialog(
@@ -1312,7 +1332,74 @@ function createForm(d, value) {
   check()
 }
 
-async function createRun(d, text) {
+// Optional channel icon: a radiogroup, arrow keys move and select, Tab enters/leaves.
+function iconPicker(initial) {
+  let value = initial
+  const nameOf = (key) => {
+    const entry = CHANNEL_ICONS.find((i) => i.key === key)
+    return key === 'default' ? entry.name + ' (default)' : entry.name
+  }
+  const selected = h('span', { class: 'muted' })
+  const radios = CHANNEL_ICONS.map((entry, i) =>
+    h(
+      'button',
+      {
+        type: 'button',
+        role: 'radio',
+        'aria-label': nameOf(entry.key),
+        title: nameOf(entry.key),
+        onclick: () => select(i, false),
+        onkeydown: (evt) => {
+          const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[evt.key]
+          let next = null
+          if (step) next = (i + step + radios.length) % radios.length
+          else if (evt.key === 'Home') next = 0
+          else if (evt.key === 'End') next = radios.length - 1
+          if (next === null) return
+          evt.preventDefault()
+          select(next, true)
+        }
+      },
+      channelGlyph(entry.key, 20)
+    )
+  )
+  function select(index, focus) {
+    value = CHANNEL_ICONS[index].key
+    radios.forEach((radio, i) => {
+      radio.setAttribute('aria-checked', String(i === index))
+      radio.tabIndex = i === index ? 0 : -1
+    })
+    selected.textContent = nameOf(value)
+    if (focus) radios[index].focus()
+  }
+  select(
+    Math.max(
+      0,
+      CHANNEL_ICONS.findIndex((i) => i.key === initial)
+    ),
+    false
+  )
+  const el = h(
+    'div',
+    { class: 'icon-field' },
+    h(
+      'div',
+      { class: 'icon-head' },
+      h(
+        'span',
+        { id: 'icon-label', class: 'label' },
+        'Channel icon ',
+        h('span', { class: 'muted' }, '(optional)')
+      ),
+      selected
+    ),
+    h('div', { class: 'picker', role: 'radiogroup', 'aria-labelledby': 'icon-label' }, radios),
+    h('div', { class: 'hint' }, 'Subscribers see the same icon.')
+  )
+  return { el, value: () => value }
+}
+
+async function createRun(d, text, chosen) {
   const firstRun = (state.channels || []).length === 0
   setDialog(d, [
     title('Create a channel'),
@@ -1321,14 +1408,14 @@ async function createRun(d, text) {
   ])
   let key
   try {
-    key = await request('create', { title: text })
+    key = await request('create', { title: text, icon: chosen })
   } catch {
     setDialog(d, [
       title('Couldn’t create the channel'),
       para('Nothing was created. Try again.'),
       footer(
         button('Cancel', closeDialog),
-        button('Try again', () => createRun(d, text), true)
+        button('Try again', () => createRun(d, text, chosen), true)
       )
     ])
     return
@@ -1550,7 +1637,7 @@ function joinSubscribed(d, key) {
     h(
       'div',
       { class: 'center' },
-      pear('filled', 40),
+      well(c, 24),
       h('strong', { class: 'channel-link', style: { cursor: 'default' } }, displayTitle(c)),
       peers
     ),

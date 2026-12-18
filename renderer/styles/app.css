@@ -400,8 +400,19 @@ main.channel-main {
 }
 
 .tile.published {
-  background: var(--sel);
-  border-color: var(--sel);
+  --ring: var(--surface);
+  border-width: 1px;
+}
+
+.tile.subscribed {
+  background: transparent;
+  border-width: 1px;
+}
+
+.tile[aria-current='page'].published,
+.tile[aria-current='page'].subscribed {
+  --ring: var(--soft);
+  background: var(--soft);
 }
 
 .tile.plain {
@@ -420,18 +431,6 @@ main.channel-main {
 .tile.plain[aria-current='page'] {
   border-color: transparent;
   background: var(--sel);
-}
-
-.tile .badge {
-  position: absolute;
-  top: -3px;
-  right: -3px;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--warn);
-  border: 2px solid var(--side);
-  box-sizing: content-box;
 }
 
 .tile.primary {
@@ -1250,4 +1249,128 @@ textarea.input:focus {
 
 .files tbody tr.spacer {
   height: auto;
+}
+
+/* --- Channel icons and sync badges (handoff v2) ----------------------------------- */
+
+.logo {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.logo img {
+  display: block;
+}
+
+.ci {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--accent);
+}
+
+/* The badge ring matches the surface it sits on. */
+.ci .badge {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--ring, var(--side));
+}
+
+.ci .badge.syncing {
+  background: var(--warn);
+}
+
+.ci .badge.error {
+  background: var(--danger);
+}
+
+.ci .badge.waiting {
+  background: var(--ring, var(--side));
+  border: 1.5px solid var(--strong);
+}
+
+.nav-item[aria-current='page'] {
+  --ring: var(--sel);
+}
+
+.well {
+  --ring: var(--sunk);
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--sunk);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.well.large {
+  width: 40px;
+  height: 40px;
+}
+
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.icon-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.icon-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+}
+
+.icon-head .label {
+  font-weight: 600;
+}
+
+.icon-head .label .muted {
+  font-weight: 400;
+}
+
+.picker {
+  display: grid;
+  grid-template-columns: repeat(6, 44px);
+  gap: 8px;
+  justify-content: space-between;
+}
+
+.picker button {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  background: var(--sunk);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  transition:
+    background-color 120ms,
+    border-color 120ms;
+}
+
+.picker button:hover {
+  border-color: var(--strong);
+}
+
+.picker button[aria-checked='true'] {
+  background: var(--soft);
+  border: 2px solid var(--accent);
+  color: var(--accent);
 }

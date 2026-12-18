@@ -93,7 +93,7 @@ function scheduleState() {
 
 const commands = {
   list: () => feed.list(),
-  create: ({ title }) => feed.create(title),
+  create: ({ title, icon }) => feed.create(title, icon),
   subscribe: ({ key }) => feed.subscribe(key),
   // Paths come from the native picker in the main process. Each file is streamed
   // from disk; one failure doesn't stop the rest.

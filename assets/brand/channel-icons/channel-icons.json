@@ -1,0 +1,81 @@
+{
+  "note": "Channel field icon holds one of these keys. Missing or unknown = default.",
+  "default": "default",
+  "icons": [
+    {
+      "key": "default",
+      "name": "Folder",
+      "file": "default.svg"
+    },
+    {
+      "key": "code",
+      "name": "Code",
+      "file": "code.svg"
+    },
+    {
+      "key": "network",
+      "name": "Network",
+      "file": "network.svg"
+    },
+    {
+      "key": "language",
+      "name": "Language",
+      "file": "language.svg"
+    },
+    {
+      "key": "ai",
+      "name": "AI",
+      "file": "ai.svg"
+    },
+    {
+      "key": "camera",
+      "name": "Photo",
+      "file": "camera.svg"
+    },
+    {
+      "key": "music",
+      "name": "Music",
+      "file": "music.svg"
+    },
+    {
+      "key": "book",
+      "name": "Reading",
+      "file": "book.svg"
+    },
+    {
+      "key": "video",
+      "name": "Video",
+      "file": "video.svg"
+    },
+    {
+      "key": "art",
+      "name": "Art",
+      "file": "art.svg"
+    },
+    {
+      "key": "science",
+      "name": "Science",
+      "file": "science.svg"
+    },
+    {
+      "key": "fitness",
+      "name": "Fitness",
+      "file": "fitness.svg"
+    }
+  ],
+  "syncBadges": {
+    "sync": {
+      "label": "Syncing",
+      "tooltipAndAriaLabel": "Syncing: getting files from other peers."
+    },
+    "wait": {
+      "label": "Waiting for peers",
+      "tooltipAndAriaLabel": "Waiting for peers: no one with this channel is reachable right now."
+    },
+    "err": {
+      "label": "Sync error",
+      "tooltipAndAriaLabel": "Sync error: Pear2Pear couldn’t update this channel."
+    }
+  },
+  "noBadgeWhen": ["Published", "Ready"]
+}
