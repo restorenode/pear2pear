@@ -28,7 +28,8 @@ npm run e2e        # reliability: large files, crashes, reconnection, offline ac
 ```
 
 To test across devices and networks, or to try an over-the-air update, follow
-[docs/testing.md](docs/testing.md).
+[docs/testing.md](docs/testing.md). To find your way around the code, start with
+[docs/code-tour.md](docs/code-tour.md).
 
 ### Command line
 

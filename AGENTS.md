@@ -5,7 +5,8 @@ server). The demo UI is trivial on purpose: the plumbing is the product and fork
 their app on top of it. This fork is **Pear2Pear** (P2P channel distribution): app code
 lives in `lib/` (shared backend), `workers/main.js` (glue) and `renderer/`. Stack: Electron ^45 (macOS 13+, 64-bit only) + Forge ^8.1 (CommonJS), `pear-runtime`
 (worker body in the `hello-pear-worker` package), prettier + lunte.
-[README](README.md) = the human deployment manual (stage → provision → multisig).
+[README](README.md) = the human deployment manual (stage → provision → multisig);
+[docs/code-tour.md](docs/code-tour.md) = how the pieces fit, for human readers.
 
 Key fact: **the OTA updater does not run in Electron.** `electron/main.js` only
 spawns a Bare sidecar (`workers/main.js`) and pipes bytes; the updater lives in the
