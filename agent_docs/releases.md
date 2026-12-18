@@ -10,7 +10,9 @@
   (installs `bare` globally; not on Windows, since `test/cli.js` signals process
   groups) — no app build. `build-release.yml`: manual dispatch, six per-platform
   jobs gated on the GitHub `release` environment (signing secrets live there);
-  covers only "make distributables" — `pear build` and staging stay manual.
+  covers only "make distributables" — `pear build` and staging stay manual. Its
+  jobs use Node `lts/*` like `integrate.yml`; Forge 8 refuses Node < 22.13, so
+  don't pin an older version there.
 - No workflow publishes to npm. The inherited `publish.yml` was removed; `v*`
   tags remain reserved for an explicitly approved release.
 - Rebrand trap: CI lowercases `productName` with `tr` only, but the snap/flatpak

@@ -55,7 +55,7 @@ jobs:
       - uses: holepunchto/actions/node-base-extended@v1
         with:
           clean-install: true
-          version: 20
+          version: lts/* # Forge 8 needs Node >= 22.13; matches integrate.yml
           registry-url: 'https://npm.pkg.github.com'
           node-auth-token: ${{ github.token }}
       - uses: holepunchto/actions/run-npm-script@v1
@@ -94,7 +94,7 @@ jobs:
       - uses: holepunchto/actions/node-base-extended@v1
         with:
           clean-install: true
-          version: 20
+          version: lts/* # Forge 8 needs Node >= 22.13; matches integrate.yml
           registry-url: 'https://npm.pkg.github.com'
           node-auth-token: ${{ github.token }}
       - uses: holepunchto/actions/run-npm-script@v1
@@ -134,7 +134,7 @@ jobs:
       - uses: holepunchto/actions/node-base-extended@v1
         with:
           clean-install: true
-          version: 20
+          version: lts/* # Forge 8 needs Node >= 22.13; matches integrate.yml
           registry-url: 'https://npm.pkg.github.com'
           node-auth-token: ${{ github.token }}
       - uses: holepunchto/actions/run-npm-script@v1
@@ -171,7 +171,7 @@ jobs:
       - uses: holepunchto/actions/node-base-extended@v1
         with:
           clean-install: true
-          version: 20
+          version: lts/* # Forge 8 needs Node >= 22.13; matches integrate.yml
           registry-url: 'https://npm.pkg.github.com'
           node-auth-token: ${{ github.token }}
       - uses: holepunchto/actions/run-npm-script@v1
@@ -208,7 +208,7 @@ jobs:
       - uses: holepunchto/actions/node-base-extended@v1
         with:
           clean-install: true
-          version: 20
+          version: lts/* # Forge 8 needs Node >= 22.13; matches integrate.yml
           registry-url: 'https://npm.pkg.github.com'
           node-auth-token: ${{ github.token }}
       - uses: holepunchto/actions/run-npm-script@v1
@@ -248,7 +248,7 @@ jobs:
           clean-install: true
           # TODO: Use LTS. Not done yet because during packaging, the process exits before
           # the extract-zip package finishes the Electron ZIP extraction on Windows.
-          version: 20
+          version: lts/* # Forge 8 needs Node >= 22.13; matches integrate.yml
           registry-url: 'https://npm.pkg.github.com'
           node-auth-token: ${{ github.token }}
       - uses: holepunchto/actions/run-npm-script@v1
