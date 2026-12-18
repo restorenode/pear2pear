@@ -13,3 +13,19 @@ jobs:
         with:
           allow-git: all
       - run: npm run lint
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    name: Test (${{ matrix.os }})
+    timeout-minutes: 15
+    steps:
+      - uses: holepunchto/actions/node-base@v1
+        with:
+          allow-git: all
+      # The backend tests and the CLI run in Bare. test/cli.js signals process groups,
+      # which Windows doesn't have, so Windows is covered by the packaged builds only.
+      - run: npm install --global bare
+      - run: npm test

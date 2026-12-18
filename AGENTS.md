@@ -32,7 +32,7 @@ npm only — pnpm breaks `forge.config.js` (undeclared hoisted `pear-link`).
 npm start                            # dev, updates OFF
 npm start -- --updates               # dev + update download (apply can't work in dev)
 npm start -- --storage <dir>         # second instance / custom storage
-npm run lint                         # prettier --check . && lunte  (= CI)
+npm run lint                         # prettier --check . && lunte  (CI runs this and npm test)
 npm run format                       # prettier --write . && lunte --fix
 npm run package                      # → out/Pear2Pear-<platform>-<arch>/
 npm run make                         # → installers in out/make/

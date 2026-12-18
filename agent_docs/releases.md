@@ -5,8 +5,9 @@
 > facts — the code is the reference for everything else. Index:
 > [AGENTS.md](../AGENTS.md).
 
-- `integrate.yml`: lint only — no build, no tests. `build-release.yml`: manual
-  dispatch, five per-platform jobs gated on the GitHub `release` environment
+- `integrate.yml`: lint, plus `npm test` on Ubuntu and macOS (installs `bare`
+  globally; not on Windows, since `test/cli.js` signals process groups) — no
+  build. `build-release.yml`: manual dispatch, five per-platform jobs gated on the GitHub `release` environment
   (signing secrets live there); covers only "make distributables" — `pear build`
   and staging stay manual.
 - `publish.yml` npm-publishes on any `v*` tag (what `npm version` creates) — don't
