@@ -239,11 +239,16 @@ const publish = command(
     async ({ feed }, args, flags, files) => {
       if (files.length === 0) throw new Error('Name at least one file')
       let failed = 0
+      const names = new Set()
       for (const file of files) {
+        const name = path.basename(file)
         try {
           if (!fs.statSync(file).isFile()) throw new Error('not a file')
-          await feed.publishStream(args.key, path.basename(file), fs.createReadStream(file))
-          print('added ' + path.basename(file))
+          // One file per name: a second one in this run would replace the first.
+          if (names.has(name)) throw new Error('another file named ' + name + ' was just added')
+          names.add(name)
+          const result = await feed.publishStream(args.key, name, fs.createReadStream(file))
+          print((result.replaced ? 'replaced ' : 'added ') + name)
         } catch (err) {
           warn("couldn't add " + file + ': ' + err.message)
           failed++

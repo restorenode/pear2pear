@@ -106,20 +106,31 @@ const commands = {
   subscribe: ({ key }) => feed.subscribe(key),
   setSharing: ({ key, on, name }) => feed.setSharing(key, on, name),
   // Paths come from the native picker in the main process. Each file is streamed
-  // from disk; one failure doesn't stop the rest.
+  // from disk; one failure doesn't stop the rest. A channel holds one file per name:
+  // a name already in the channel is replaced (listed in `replaced` too), and a second
+  // file with the same name in one batch is refused (`duplicate: true`), since it
+  // would silently replace the first.
   publishFiles: async ({ key, paths }) => {
     const added = []
+    const replaced = []
     const failed = []
+    const names = new Set()
     for (const filePath of paths) {
       const name = path.basename(filePath)
+      if (names.has(name)) {
+        failed.push({ name, path: filePath, error: 'Same name as another file', duplicate: true })
+        continue
+      }
+      names.add(name)
       try {
-        await feed.publishStream(key, name, fs.createReadStream(filePath))
+        const result = await feed.publishStream(key, name, fs.createReadStream(filePath))
         added.push(name)
+        if (result.replaced) replaced.push(name)
       } catch (err) {
         failed.push({ name, path: filePath, error: err.message })
       }
     }
-    return { added, failed }
+    return { added, replaced, failed }
   },
   saveFile: async ({ key, path: filePath, dest }) => {
     const source = await feed.createReadStream(key, filePath)

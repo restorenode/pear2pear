@@ -1702,12 +1702,16 @@ async function publishFiles(key) {
     title: 'Adding ' + n + plural(n, ' file…', ' files…')
   })
   try {
-    const { added, failed } = await request('publishFiles', { key, paths })
+    const { added, replaced = [], failed } = await request('publishFiles', { key, paths })
     if (added.length) announce('Added ' + added.length + plural(added.length, ' file', ' files'))
-    if (failed.length) {
+    if (replaced.length) publishReplaced(replaced)
+    const duplicates = failed.filter((f) => f.duplicate)
+    const others = failed.filter((f) => !f.duplicate)
+    if (duplicates.length) publishDuplicates(duplicates.map((f) => f.name))
+    if (others.length) {
       publishFailed(
         key,
-        failed.map((f) => f.name)
+        others.map((f) => f.name)
       )
     }
   } catch {
@@ -1720,6 +1724,30 @@ async function publishFiles(key) {
     state.publishing.delete(key)
     render()
   }
+}
+
+// A channel holds one file per name, so publishing a name again updates that file.
+function publishReplaced(names) {
+  const n = names.length
+  toast({
+    title: 'Replaced ' + n + plural(n, ' file', ' files'),
+    detail:
+      names.join(', ') +
+      plural(n, ' had the same name as a file', ' had the same names as files') +
+      ' in this channel. Subscribers get the new version.'
+  })
+}
+
+function publishDuplicates(names) {
+  const n = names.length
+  toast({
+    kind: 'error',
+    title: 'Skipped ' + n + plural(n, ' file', ' files'),
+    detail:
+      'You picked more than one file named ' +
+      [...new Set(names)].join(', ') +
+      '. The first was added; rename the others and add them again.'
+  })
 }
 
 function publishFailed(key, names) {

@@ -32,7 +32,12 @@ async function main() {
     'code',
     '  Slides and recordings.\r\n\n\n\nWeekly. '
   )
-  await teacher.feed.publish(key, 'welcome.md', Buffer.from('# Welcome\n'))
+  const draft = await teacher.feed.publish(key, 'welcome.md', Buffer.from('# Draft!\n\n'))
+  const final = await teacher.feed.publish(key, 'welcome.md', Buffer.from('# Welcome\n'))
+  assert(
+    !draft.replaced && final.replaced && (await teacher.feed.list())[0].files.length === 1,
+    'publishing a name again replaces that file and says so'
+  )
   assert((await teacher.feed.list())[0].title === 'Workshop 1', 'teacher sees its channel')
 
   // 1. subscribe

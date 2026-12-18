@@ -44,20 +44,26 @@ async function main() {
   )
   const key = created.stdout.trim()
   assert(created.code === 0 && /^[0-9a-f]{64}$/.test(key), 'create prints the channel key')
+  fs.mkdirSync(path.join(ROOT, 'other'))
+  fs.writeFileSync(path.join(ROOT, 'other', 'notes.md'), 'a different file')
   const published = await pub(
     'publish',
     key,
     source,
     path.join(ROOT, 'notes.md'),
+    path.join(ROOT, 'other', 'notes.md'),
     path.join(ROOT, 'missing.bin')
   )
   assert(
     published.code === 1 &&
       published.stdout.includes('added lecture.bin') &&
       published.stdout.includes('added notes.md') &&
-      published.stderr.includes('missing.bin'),
-    'publish adds the real files and names the missing one'
+      published.stderr.includes('missing.bin') &&
+      published.stderr.includes('another file named notes.md'),
+    'publish adds the real files and names the missing one and the same-name one'
   )
+  const republished = await pub('publish', key, path.join(ROOT, 'notes.md'))
+  assert(republished.stdout.trim() === 'replaced notes.md', 'publishing a name again says replaced')
   const seeder = start(['seed', '-s', path.join(ROOT, 'pub'), ...net])
   await seeder.waitFor('Seeding 1 channel')
   assert(true, 'seed starts')
