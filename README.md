@@ -14,10 +14,11 @@ readiness with the publisher; reported and independently confirmed availability
 are shown separately. [Channel access and privacy](docs/security.md) explains what
 the key does and what Pear2Pear does not encrypt.
 
-> **Release status:** No public build or production Pear release is available yet.
-> The license, production multisig signers and signing identities remain decisions
-> for the maintainer. See the [release checklist](docs/releasing.md#release-checklist)
-> and [verified platform status](docs/testing.md#platform-evidence).
+> **Release status:** No release has been staged or signed yet. The production link
+> is `pear://hpaqq6r6rdbrn13bkqm51o3jyygyt3kmosyzy63j3i86ad3wkppo` (2-of-3 multisig); it installs nothing until the
+> first release is committed to it. See the
+> [release checklist](docs/releasing.md#release-checklist) and
+> [verified platform status](docs/testing.md#platform-evidence).
 
 ## Run from source
 
@@ -33,9 +34,9 @@ npm start -- --storage <dir>        # another storage location
 npm run cli -- --help              # Bare CLI
 ```
 
-The committed `package.json#upgrade` is a syntactically valid development link.
-`UPGRADE_KEY` can select another link for a packaged build; it does not rewrite the
-source package used by `npm start`. Pear OTA is available only in supported
+The committed `package.json#upgrade` is the production link, so a packaged build
+follows production releases. For a test build, set `UPGRADE_KEY` to a link from
+`pear touch`; it does not rewrite the source package used by `npm start`. Pear OTA is available only in supported
 packaged installations. See [updates](docs/install.md#updates).
 
 ## How it works
@@ -75,8 +76,8 @@ from peers. Perform deployment only with the maintainer's approval. Use the
 for the exact commands and flags for your installed Pear CLI.
 
 1. **Choose the release identity.** Confirm the license and vendor signing details.
-   Replace the placeholder public keys in `pear.json` only once the final multisig
-   signers and quorum are agreed: any change gives a different production link.
+   `pear.json` holds the three signers' public keys and a quorum of 2; any change
+   gives a different production link.
    Generate signing keys and obtain the production link using Pear's
    [multisig setup guide](https://docs.pears.com/pear/how-to/operate-an-app/multisig/set-up-multisig/).
    Set `package.json#upgrade` to the intended release line before building.
@@ -121,3 +122,11 @@ workflow has been removed; no version tag publishes this repository to npm.
 - [Release checklist and operator notes](docs/releasing.md)
 - [Current audit status](docs/audit.md)
 - [Maintainer contracts](AGENTS.md)
+
+## License
+
+Pear2Pear's own code is licensed under the [Apache License 2.0](LICENSE). Pear2Pear
+started from Holepunch's [hello-pear-electron](https://github.com/holepunchto/hello-pear-electron)
+template, which is published without a license. Pear2Pear does not relicense the
+template's code; [NOTICE](NOTICE) lists the files that came from it and credits
+Holepunch, and [releasing.md](docs/releasing.md#license) tracks the open question.

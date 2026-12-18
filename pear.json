@@ -1,6 +1,10 @@
 {
   "multisig": {
-    "publicKeys": ["<PUBKEY_HERE>", "<PUBKEY_HERE>", "<PUBKEY_HERE>"],
+    "publicKeys": [
+      "ak7ew5uiqkapzqatykzxts9m3acwmeoc5p5zcwtyqx79kdo1q7iy",
+      "p8ys7ee9jhw9x1by5uxmb1p9cfi4u8wuiiowxswtk38311qjqpby",
+      "yignjjnkgmz9no7bozzp13a5zz46qmq7t1nrdeq1soybz4b1nd1o"
+    ],
     "namespace": "restorenode/pear2pear",
     "quorum": 2
   }

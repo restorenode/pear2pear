@@ -52,7 +52,9 @@ the channel's peer count.
 ## Application updates
 
 Pear OTA updates are fetched from peers on the link bundled with the installed
-app. The committed `package.json#upgrade` is a development release line; the
-production multisig identity and signing keys are not configured yet. A signed
+app. The committed `package.json#upgrade` is the production multisig link: a
+release needs signatures from two of three keys. All three keys are currently on
+one device, so whoever controls that device could sign an update alone; see
+[Signing keys](releasing.md#signing-keys). A signed
 production release and a reachable seeder are still required before describing
 the app as publicly distributed or production-ready.

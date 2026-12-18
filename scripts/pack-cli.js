@@ -10,8 +10,8 @@
 // internals; see test/hypercore-compat.js), as a direct dependency, because npm
 // ignores `overrides` in an installed package.
 //
-// The package is marked private, and its license unset, until the maintainer chooses
-// a license and approves publishing.
+// The package is Apache-2.0: bin/ and lib/ are Pear2Pear's own code, with no template
+// code in them. It stays marked private until the maintainer approves publishing.
 
 const { execFileSync } = require('child_process')
 const fs = require('fs')
@@ -48,6 +48,12 @@ for (const file of files) {
 }
 fs.chmodSync(path.join(STAGE, 'bin/pear2pear.js'), 0o755)
 fs.copyFileSync(path.join(ROOT, 'docs/cli.md'), path.join(STAGE, 'README.md'))
+fs.copyFileSync(path.join(ROOT, 'LICENSE'), path.join(STAGE, 'LICENSE'))
+fs.writeFileSync(
+  path.join(STAGE, 'NOTICE'),
+  'Pear2Pear command-line tool\nCopyright 2026 Manuel Alessandro Collazo\n\n' +
+    'Licensed under the Apache License, Version 2.0 (see LICENSE).\n'
+)
 
 const dependencies = {}
 for (const name of RUNTIME) dependencies[name] = root.dependencies[name]
@@ -58,9 +64,9 @@ const pkg = {
   version: root.version,
   description: 'Pear2Pear on the command line: publish and subscribe to peer-to-peer channels',
   private: true, // remove once publishing is approved
-  license: 'UNLICENSED', // replace with the chosen license
+  license: 'Apache-2.0',
   bin: { pear2pear: 'bin/pear2pear.js' },
-  files: ['bin/', 'lib/'],
+  files: ['bin/', 'lib/', 'NOTICE'],
   keywords: ['pear', 'bare', 'hypercore', 'hyperdrive', 'p2p'],
   dependencies
 }

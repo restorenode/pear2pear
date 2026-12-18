@@ -38,10 +38,12 @@ shared across app releases and the CLI is a bonus.
 
 ## Remaining decisions and risks
 
-- Choose the license and reconcile `package.json`, the separate CLI package, Snap
-  metadata and Flatpak metainfo. No license has been chosen here.
-- Finalize `pear.json` signers, Apple signing identity, Windows certificate and
-  Flatpak hosting before a production release. Those values are still placeholders.
+- License: Pear2Pear's own code is Apache-2.0 (`LICENSE`, `NOTICE`, package and
+  store metadata). The hello-pear-electron template has no declared license; its
+  terms are unresolved until Holepunch answers.
+- `pear.json` has three signers and a quorum of 2, and `package.json#upgrade` is the
+  production link, but all three keys are on one device. The Apple signing identity,
+  Windows certificate and Flatpak hosting are still placeholders.
 - Pear OTA is now offered only where this app can apply it: packaged macOS outside
   MAS, Windows MSIX and Linux AppImage. Snap, Flatpak and MAS rely on stores.
   Availability is unit-tested; target-platform installation and update behavior

@@ -10,7 +10,9 @@
   <summary>Sharing is pearing 🍐</summary>
 
   <metadata_license>MIT</metadata_license>
-  <project_license>MIT</project_license> <!-- TODO: confirm once the upstream template license is clarified -->
+  <!-- Pear2Pear's own code is Apache-2.0. Template code from hello-pear-electron has no
+       declared license yet (see NOTICE); revisit once Holepunch clarifies it. -->
+  <project_license>Apache-2.0</project_license>
 
   <developer id="io.github.restorenode">
     <name>restorenode</name>

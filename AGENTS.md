@@ -48,9 +48,10 @@ npm run e2e                          # reliability: 1 GiB streaming, kill/resume
 ```
 
 `start`/`package`/`make` validate `package.json#upgrade` at the Forge gate. The
-committed development link is syntactically valid, but is not the production
-release line. `UPGRADE_KEY` overrides the link for packaged builds; a development
-run reads the committed package file. OTA is enabled only for supported packaged
+committed link is the production multisig link derived from `pear.json`
+(`pear://hpaqq6r6rdbrn13bkqm51o3jyygyt3kmosyzy63j3i86ad3wkppo`), so every packaged build follows production. Package test builds with
+`UPGRADE_KEY=<a pear touch link>`; a development run reads the committed package
+file. OTA is enabled only for supported packaged
 installations (see `agent_docs/updates.md`).
 
 ## Contracts: editing one side breaks the other, often silently

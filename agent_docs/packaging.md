@@ -13,8 +13,8 @@
   be added there, or the packaged app fails while `npm start` works. Check with
   `npm run package` and the packaged boot.
 - The `readPackageJson` hook validates the upgrade link and runs for `start` too.
-  The committed development link parses; `UPGRADE_KEY` overrides it at package
-  time, not in a development run.
+  The committed link is the production multisig link; `UPGRADE_KEY` overrides it
+  at package time (use one for test builds), not in a development run.
 - `preMake` rewrites the `AppxManifest.xml` Version **in place** (dirties git;
   handles plain `x.y.z` only — prereleases produce an invalid MSIX version).
 - `AppxManifest.xml`: Publisher CN must equal the signing cert's CN and stay stable

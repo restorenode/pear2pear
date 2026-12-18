@@ -30,7 +30,11 @@ function getWindowsKitVersion() {
 // relative to the project root. Makers read their assets from the project, not the
 // bundle. Dev dependencies are pruned by Forge itself.
 const RUNTIME = ['/package.json', '/electron', '/renderer', '/workers', '/lib', '/node_modules']
-const RUNTIME_FILES = ['/build/icon.png'] // the Linux window icon (electron/main.js)
+const RUNTIME_FILES = [
+  '/build/icon.png', // the Linux window icon (electron/main.js)
+  '/LICENSE', // Apache-2.0 asks redistributions to carry the license and NOTICE
+  '/NOTICE'
+]
 
 function bundled(file) {
   if (file === '') return true
@@ -147,7 +151,7 @@ module.exports = {
           description:
             'Pear2Pear: publish once and let your community carry it forward. Peer-to-peer content distribution for communities, classrooms and teams.',
           contact: 'https://github.com/restorenode/pear2pear/issues',
-          license: 'Apache-2.0',
+          license: 'Apache-2.0', // Pear2Pear's own code; template terms pending (NOTICE)
           issues: 'https://github.com/restorenode/pear2pear/issues',
           website: 'https://github.com/restorenode/pear2pear',
           app: {

@@ -1,0 +1,48 @@
+Pear2Pear
+Copyright 2026 Manuel Alessandro Collazo
+
+Pear2Pear's original contributions are licensed under the Apache License,
+Version 2.0 (see LICENSE). This includes the shared backend (lib/), the
+command-line tool (bin/), the renderer's views, dialogs and styles (renderer/),
+the Pear2Pear brand assets (assets/brand/, renderer/brand/), the tests, the
+scripts and the documentation written for Pear2Pear, and Pear2Pear's changes to
+the files listed below.
+
+-------------------------------------------------------------------------------
+Template: hello-pear-electron
+-------------------------------------------------------------------------------
+
+Pear2Pear started from hello-pear-electron by Holepunch
+(https://github.com/holepunchto/hello-pear-electron). Files that began as part of
+that template, and still contain its code or text, include:
+
+  electron/main.js, electron/preload.js, forge.config.js, workers/main.js,
+  renderer/index.html, build/ (AppxManifest.xml and the entitlements files),
+  flatpak/, .github/workflows/, AGENTS.md, agent_docs/, the deployment manual
+  in README.md, and the project configuration files (.gitattributes,
+  .gitignore, .lunterc, .prettierignore, .prettierrc).
+
+At the time of writing, hello-pear-electron is published without a license: its
+repository has no LICENSE file and its package.json license field is empty.
+Pear2Pear does not relicense Holepunch's template code. That code remains under
+whatever terms Holepunch offers it, and Pear2Pear's Apache-2.0 license covers
+only Pear2Pear's own contributions. Clarification has been requested from
+Holepunch; see docs/releasing.md.
+
+-------------------------------------------------------------------------------
+Template: hello-pear-worker
+-------------------------------------------------------------------------------
+
+The worker in workers/main.js began as the worker body of hello-pear-worker
+v1.2.0 by Holepunch (https://github.com/holepunchto/hello-pear-worker), licensed
+under the Apache License, Version 2.0.
+
+-------------------------------------------------------------------------------
+Fonts
+-------------------------------------------------------------------------------
+
+The fonts in renderer/fonts/ (Bricolage Grotesque, IBM Plex Mono and Instrument
+Sans) are licensed under the SIL Open Font License, Version 1.1. Each font's
+license is next to it in renderer/fonts/.
+
+Dependencies are under their own licenses; see each package in node_modules/.
