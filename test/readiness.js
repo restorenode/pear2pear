@@ -19,9 +19,10 @@ const path = require('bare-path')
 const storage = require('bare-storage')
 const Feed = require('../lib/feed')
 const readiness = require('../lib/readiness')
+const crypto = require('hypercore-crypto')
 
 const ROOT = path.join(storage.ephemeral(), 'pear2pear-readiness', String(Date.now()))
-const timer = setTimeout(() => fail('timed out'), 90_000)
+const timer = setTimeout(() => fail('timed out'), 120_000)
 
 main().catch((err) => fail(err.stack || err.message))
 
@@ -202,6 +203,59 @@ async function main() {
     'the latest report is stored when the teacher closes'
   )
 
+  // 7. Many reporter identities: storage stays bounded. A teacher with small limits
+  // (5 reporters, compaction from 20 records) hears from 10 made-up subscribers.
+  const limits = { maxReporters: 5, compactAt: 20 }
+  await teacher.close()
+  teacher = await startPeer('teacher', bootstrap, limits)
+  const channelEntry = teacher.feed.channels.get(key)
+  const core = channelEntry.drive.core
+  const fakes = []
+  for (let i = 0; i < 10; i++) fakes.push({ identity: crypto.keyPair(), peer: peer(20 + i) })
+  const say = (fake, sync, local) => {
+    const message = { v: 1, type: 'report', name: 'S', sync, files: { local, total: 2 } }
+    teacher.feed._onReadiness(
+      channelEntry,
+      readiness.sign(core, fake.peer, fake.identity, message),
+      fake.peer
+    )
+    core.emit('peer-remove', fake.peer) // and goes offline: its report is stored
+  }
+  for (const fake of fakes) {
+    say(fake, 'ready', 2)
+    await new Promise((resolve) => setTimeout(resolve, 5)) // distinct report times
+  }
+  const ids = fakes.map((f) => f.identity.publicKey.toString('hex'))
+  let [state] = await teacher.feed.list()
+  const listed = state.readiness.subscribers.map((s) => s.id)
+  assert(
+    listed.length === 5 && ids.slice(5).every((id) => listed.includes(id)),
+    '10 reporters with room for 5: the 5 heard from most recently are kept'
+  )
+  // 60 more identities, one report each: every one evicts the oldest and adds itself,
+  // two records each, so the log has to compact to stay small.
+  let longest = 0
+  for (let i = 0; i < 60; i++) {
+    const fake = { identity: crypto.keyPair(), peer: peer(40 + i) }
+    fakes.push(fake)
+    say(fake, i % 2 ? 'ready' : 'syncing', 1)
+    await teacher.feed.writing
+    longest = Math.max(longest, teacher.feed.reports.length)
+  }
+  assert(
+    longest <= limits.compactAt,
+    'the log never grew past ' + longest + ' records for 70 reporters'
+  )
+  const last = fakes.slice(-5).map((f) => f.identity.publicKey.toString('hex'))
+  await teacher.close()
+  teacher = await startPeer('teacher', bootstrap, limits)
+  ;[state] = await teacher.feed.list()
+  assert(
+    state.readiness.subscribers.length === 5 &&
+      state.readiness.subscribers.every((s) => last.includes(s.id)),
+    'after a restart: the 5 latest reporters, read back from the compacted log'
+  )
+
   clearTimeout(timer)
   await dana.close()
   await sam.close()
@@ -210,14 +264,14 @@ async function main() {
   console.log('PASS')
 }
 
-async function startPeer(name, bootstrap) {
+async function startPeer(name, bootstrap, options) {
   const store = new Corestore(path.join(ROOT, name))
   const swarm = new Hyperswarm({ bootstrap })
   swarm.on('connection', (conn) => {
     conn.on('error', () => {})
     store.replicate(conn)
   })
-  const feed = new Feed(store, swarm)
+  const feed = new Feed(store, swarm, options)
   feed.onerror = (err) => console.error(name + ': ' + err.message)
   await feed.ready()
   return {
