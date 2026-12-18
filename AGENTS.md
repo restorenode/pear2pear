@@ -3,7 +3,7 @@
 Holepunch's template for Electron apps with **peer-to-peer OTA updates** (no update
 server). The demo UI is trivial on purpose: the plumbing is the product and forks build
 their app on top of it. This fork is **Pear2Pear** (P2P channel distribution): app code
-lives in `lib/` (shared backend), `workers/main.js` (glue) and `renderer/`. Stack: Electron ^40 + Forge ^7.11 (CommonJS), `pear-runtime`
+lives in `lib/` (shared backend), `workers/main.js` (glue) and `renderer/`. Stack: Electron ^45 (macOS 13+, 64-bit only) + Forge ^8.1 (CommonJS), `pear-runtime`
 (worker body in the `hello-pear-worker` package), prettier + lunte.
 [README](README.md) = the human deployment manual (stage → provision → multisig).
 

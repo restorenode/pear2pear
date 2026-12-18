@@ -94,9 +94,9 @@ Pear has official templates for desktop, terminal, short-lived CLI, and mobile a
 
 ## OS Support <a name="os-support"></a>
 
-- macOS
-- Linux
-- Windows
+- macOS 13 or later
+- Linux (x64, arm64)
+- Windows 10 or later (x64, arm64)
 
 ## Requirements <a name="requirements"></a>
 

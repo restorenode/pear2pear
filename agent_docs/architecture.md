@@ -13,8 +13,12 @@ The code is small — read it for the wiring; below are only the non-obvious fac
   links unreachable (a URL in argv kills the process before the single-instance
   lock; only macOS `'open-url'` works).
 - The worker specifier `'/workers/main.js'` is the worker's **identity** — embedded
-  in every IPC channel name; must start with `/`; `pear:startWorker` resolves any
-  renderer-supplied specifier with **no allowlist**.
+  in every IPC channel name; must start with `/`; `pear:startWorker` refuses any
+  other specifier, and the window refuses navigation and new windows (a dropped
+  file would otherwise replace the app and inherit the bridge).
+- The preload is sandboxed: since Electron 45 it has no `Buffer`, `setImmediate` or
+  `require('events')`. Worker bytes reach the renderer as `Uint8Array`; using
+  `Buffer` there throws on every worker message and the UI never hears the worker.
 - Six-arg spawn order (`getWorker()` → worker argv): `updates`, `version`,
   `upgrade`, bundle name (`productName`+ext), storage dir, installed app path.
   Cross-package contract with `hello-pear-worker` — wrong-but-parseable orders fail
