@@ -8,6 +8,7 @@
 //      a teacher restart.
 //   4. Dana stops sharing: the teacher deletes her report, also after a restart.
 //   5. Forged or replayed publisher proofs and malformed reports are rejected.
+//   6. A reporter flooding the publisher with reports is throttled.
 //
 // Run: npm test (local DHT testnet, Bare)
 
@@ -163,6 +164,42 @@ async function main() {
   assert(
     readiness.parse({ v: 2, type: 'report' }) === null && readiness.parse('x') === null,
     'unknown messages are dropped'
+  )
+
+  // 6. One reporter can't flood the teacher's disk.
+  const entry = teacher.feed.channels.get(key)
+  const spam = (sync) =>
+    readiness.sign(subscriberCore, peer(3), identity, {
+      v: 1,
+      type: 'report',
+      name: 'Dana',
+      sync,
+      files: { local: 1, total: 2 },
+      blocks: { local: 1, total: 2 },
+      version: 1
+    })
+  const stored = teacher.feed.reports.length
+  for (let i = 0; i < 50; i++) {
+    teacher.feed._onReadiness(entry, spam(i % 2 ? 'ready' : 'syncing'), peer(3))
+  }
+  await new Promise((resolve) => setTimeout(resolve, 200))
+  assert(
+    entry.live.get(danaId).report.sync === 'syncing' && teacher.feed.reports.length === stored + 1,
+    'a burst of 50 different reports: the first is taken and stored, the rest dropped'
+  )
+  await new Promise((resolve) => setTimeout(resolve, 1100))
+  teacher.feed._onReadiness(entry, spam('ready'), peer(3))
+  await new Promise((resolve) => setTimeout(resolve, 200))
+  assert(
+    entry.live.get(danaId).report.sync === 'ready' && teacher.feed.reports.length === stored + 1,
+    'a change a second later is shown live but not stored yet'
+  )
+  await teacher.close()
+  teacher = await startPeer('teacher', bootstrap)
+  ;[t] = await teacher.feed.list()
+  assert(
+    t.readiness.subscribers.find((s) => s.id === danaId)?.report.sync === 'ready',
+    'the latest report is stored when the teacher closes'
   )
 
   clearTimeout(timer)

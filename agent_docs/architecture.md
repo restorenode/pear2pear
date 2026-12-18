@@ -70,7 +70,11 @@ The code is small — read it for the wiring; below are only the non-obvious fac
     block, so it is a lower bound that can trail the report.
   - The publisher appends a report to its local `pear2pear/readiness` core only when the
     name, sync state, version or file counts change, or at most once a minute, plus
-    once when the subscriber disconnects. Withdrawals are appended too, and a
+    once when the subscriber disconnects or the publisher closes. Per reporter it
+    drops reports less than 1 s apart and stores at most one every 10 s
+    (`REPORT_GAP`, `STORE_EVERY` in `lib/feed.js`), so a peer sending a different
+    report in every message can't grow the log; at most 1000 reporters per channel.
+    Withdrawals are appended too, and a
     subscriber that stops sharing while the publisher is away delivers the withdrawal
     on the next connection (library record `withdrawn`).
 - Hyperdrive closes the Corestore it is given. `openChannel()` therefore passes
