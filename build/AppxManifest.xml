@@ -28,6 +28,14 @@
   <Applications>
     <Application Id="App" Executable="app\Pear2Pear.exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements DisplayName="Pear2Pear" Description="Peer-to-peer content distribution for communities, classrooms and teams." Square150x150Logo="assets\Square150x150Logo.png" Square44x44Logo="assets\Square44x44Logo.png" BackgroundColor="transparent" />
+      <Extensions>
+        <!-- Invitation links (pear2pear://<channel key>); MSIX apps can't register at runtime. -->
+        <uap:Extension Category="windows.protocol">
+          <uap:Protocol Name="pear2pear">
+            <uap:DisplayName>Pear2Pear invitation link</uap:DisplayName>
+          </uap:Protocol>
+        </uap:Extension>
+      </Extensions>
     </Application>
   </Applications>
 </Package>

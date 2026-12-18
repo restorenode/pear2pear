@@ -18,6 +18,13 @@ contextBridge.exposeInMainWorld('bridge', {
   writeClipboard: (text) => ipcRenderer.invoke('app:writeClipboard', text),
   applyUpdate: () => ipcRenderer.invoke('pear:applyUpdate'),
   appAfterUpdate: () => ipcRenderer.invoke('app:afterUpdate'),
+  // Invitation links: the one that started the app (if any), then each new one.
+  takeLink: () => ipcRenderer.invoke('app:takeLink'),
+  onOpenLink: (listener) => {
+    const wrap = (evt, link) => listener(link)
+    ipcRenderer.on('app:openLink', wrap)
+    return () => ipcRenderer.removeListener('app:openLink', wrap)
+  },
   startWorker: (specifier) => ipcRenderer.invoke('pear:startWorker', specifier),
   onWorkerStdout: (specifier, listener) => {
     const wrap = (evt, data) => listener(toBytes(data))

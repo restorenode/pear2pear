@@ -5,7 +5,7 @@ const PearRuntime = require('pear-runtime')
 const FramedStream = require('framed-stream')
 
 const { isMac, isLinux, isWindows } = require('which-runtime')
-const { command, flag } = require('paparam')
+const { command, flag, arg } = require('paparam')
 const pkg = require('../package.json')
 const { name, productName, version, upgrade } = pkg
 
@@ -20,7 +20,9 @@ const cmd = command(
   appName,
   flag('--storage <dir>', 'pass custom storage to pear-runtime'),
   flag('--no-updates', 'start without OTA updates'),
-  flag('--no-sandbox', 'start without Chromium sandbox').hide()
+  flag('--no-sandbox', 'start without Chromium sandbox').hide(),
+  // Windows and Linux start the app with the invitation link as an argument.
+  arg('[link]', 'a pear2pear:// invitation link to open')
 )
 
 cmd.parse(app.isPackaged ? process.argv.slice(1) : process.argv.slice(2))
@@ -257,11 +259,45 @@ ipcMain.handle('app:afterUpdate', () => {
   app.quit()
 })
 
+// Invitation links: pear2pear://<channel key>. The renderer opens the Join dialog with
+// the key filled in (or the channel, if it's already in the library); nothing is
+// joined until the user confirms. A link that arrives before the renderer is ready
+// waits in `pendingLink` until the renderer asks for it (`app:takeLink`).
+const LINK = new RegExp('^' + protocol + '://([0-9a-f]{64})/?$', 'i')
+let pendingLink = null
+const linkReady = new Set() // webContents ids whose renderer listens for links
+
 function handleDeepLink(url) {
-  console.log('deep link:', url)
+  const match = LINK.exec(String(url).trim())
+  if (!match) return
+  const link = protocol + '://' + match[1].toLowerCase()
+  const win = BrowserWindow.getAllWindows().find((w) => !w.isDestroyed())
+  if (win && linkReady.has(win.webContents.id)) {
+    if (win.isMinimized()) win.restore()
+    win.show()
+    win.focus()
+    win.webContents.send('app:openLink', link)
+    return
+  }
+  pendingLink = link
+  if (!win && app.isReady()) createWindow().catch((err) => console.error(err))
 }
 
-app.setAsDefaultProtocolClient(protocol)
+ipcMain.handle('app:takeLink', (evt) => {
+  linkReady.add(evt.sender.id)
+  evt.sender.once('did-start-loading', () => linkReady.delete(evt.sender.id))
+  evt.sender.once('destroyed', () => linkReady.delete(evt.sender.id))
+  const link = pendingLink
+  pendingLink = null
+  return link
+})
+
+if (cmd.args.link) handleDeepLink(cmd.args.link)
+
+// Only the packaged app claims the scheme: in development it would register the bare
+// Electron binary and take links away from an installed Pear2Pear. To try links in
+// development: npm start -- pear2pear://<key>
+if (app.isPackaged) app.setAsDefaultProtocolClient(protocol)
 
 app.on('open-url', (evt, url) => {
   evt.preventDefault()
@@ -275,7 +311,12 @@ if (!lock) {
 } else {
   app.on('second-instance', (evt, args) => {
     const url = args.find((arg) => arg.startsWith(protocol + '://'))
-    if (url) handleDeepLink(url)
+    if (url) return handleDeepLink(url)
+    const win = BrowserWindow.getAllWindows()[0] // opening the app again: show it
+    if (win) {
+      if (win.isMinimized()) win.restore()
+      win.focus()
+    }
   })
 
   app.whenReady().then(() => {

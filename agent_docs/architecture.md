@@ -9,9 +9,19 @@ FramedStream pipe ↔ Bare worker (`hello-pear-worker`: swarm + corestore + upda
 The code is small — read it for the wiring; below are only the non-obvious facts.
 
 - The paparam parse at the top of `electron/main.js` throws on **any** unknown flag
-  or positional → packaged app crashes at startup. This also makes Win/Linux deep
-  links unreachable (a URL in argv kills the process before the single-instance
-  lock; only macOS `'open-url'` works).
+  or positional → packaged app crashes at startup. The one positional is `[link]`,
+  the invitation link Windows and Linux pass on launch.
+- Invitation links `pear2pear://<64 hex>` arrive four ways: argv at launch,
+  `second-instance` argv (Windows/Linux, app running), `open-url` (macOS, also
+  before `ready` on a cold start). Main validates them and holds one in
+  `pendingLink` until the renderer calls `app:takeLink` (then pushes
+  `app:openLink`). The renderer waits for the first library state, opens the
+  channel if known, else the Join dialog prefilled; it never joins by itself.
+  Registration: macOS `CFBundleURLTypes` and the Linux `.desktop` `MimeType` come
+  from `packagerConfig.protocols`; MSIX needs the `windows.protocol` extension in
+  `AppxManifest.xml`; `setAsDefaultProtocolClient` runs only when packaged (in dev
+  it would register bare Electron). The AppImage maker's `.desktop` has no `%U`,
+  so on AppImage a link starts the app without the key.
 - The worker specifier `'/workers/main.js'` is the worker's **identity** — embedded
   in every IPC channel name; must start with `/`; `pear:startWorker` refuses any
   other specifier, and the window refuses navigation and new windows (a dropped

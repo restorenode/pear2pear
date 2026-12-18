@@ -86,7 +86,10 @@ well-formed key committed.
   `renderer/lib/icons.js`. The key is stored in each channel's `/channel.json`, which
   subscribers replicate, so renaming a key changes published channels (unknown keys
   fall back to `default`)
-- `app:*` IPC (native pickers, clipboard): `ipcMain.handle` in `electron/main.js` ↔
+- Invitation links `pear2pear://<key>`: the scheme is `package.json#name` (also
+  in `AppxManifest.xml`'s `windows.protocol`); keys copied from the app are links,
+  and the join field and CLI accept both forms
+- `app:*` IPC (native pickers, clipboard, `takeLink`/`openLink`): `ipcMain.handle` in `electron/main.js` ↔
   `electron/preload.js` ↔ `bridge.*` calls in the renderer
 - Node builtins used under `workers/` ↔ `package.json#imports`: Bare has no `events`,
   so in-project worker code needs a `{"bare": "bare-events", "default": "events"}`

@@ -7,6 +7,8 @@ const decoder = new TextDecoder('utf-8')
 const MAIN_WORKER = '/workers/main.js'
 const FEED_PREFIX = 'pear2pear:'
 const KEY_RE = /^[0-9a-f]{64}$/
+// An invitation link: opens Pear2Pear at the Join dialog; also works pasted as a key.
+const inviteLink = (key) => 'pear2pear://' + key
 const MAX_TITLE = 60
 const MAX_NAME = 40 // readiness display name, as lib/readiness.js cuts it
 const MAX_DESCRIPTION = 280 // as lib/channel.js checks it
@@ -157,6 +159,7 @@ function setChannels(channels) {
     state.view = { name: 'library' }
   }
   render()
+  if (pendingLink && !busy()) openLink(pendingLink)
 }
 
 const offWorkerStdout = bridge.onWorkerStdout(MAIN_WORKER, (data) => {
@@ -840,7 +843,7 @@ function buildChannel(c) {
   if (publisher) {
     line = c.files.length
       ? 'Subscribers receive files from you and from each other. A connected peer may not have every file yet.'
-      : 'Copy the key and send it to your subscribers.'
+      : 'Copy the invite link and send it to your subscribers.'
   } else if (c.sync === 'error') {
     line = 'Other files arrive only when sync works again and a peer who has them is reachable.'
   } else if (!c.title) {
@@ -1484,7 +1487,7 @@ function keyBar(c) {
         onclick: () => copyKey(c.key)
       },
       icon(copied ? 'check' : 'copy', 16),
-      copied ? 'Copied' : 'Copy key'
+      copied ? 'Copied' : state.compact ? 'Copy link' : 'Copy invite link'
     )
   )
 }
@@ -1677,11 +1680,11 @@ let copiedTimer = null
 
 async function copyKey(key) {
   try {
-    await bridge.writeClipboard(key)
+    await bridge.writeClipboard(inviteLink(key))
   } catch {
     toast({
       kind: 'error',
-      title: 'Couldn’t copy the key',
+      title: 'Couldn’t copy the invite link',
       detail: 'Show the full key and copy it.'
     })
     return
@@ -1693,7 +1696,10 @@ async function copyKey(key) {
     render()
   }, 2000)
   render()
-  toast({ title: 'Channel key copied', detail: 'Paste it to someone you want to subscribe.' })
+  toast({
+    title: 'Invite link copied',
+    detail: 'Send it to people you want to subscribe. It opens Pear2Pear, or they can paste it.'
+  })
 }
 
 async function publishFiles(key) {
@@ -2167,24 +2173,26 @@ async function createRun(d, text, chosen, description) {
   state.fullKey = false
   render()
   if (d !== dialog) return
-  const copy = button('Copy channel key', async () => {
-    await bridge.writeClipboard(key)
+  const copy = button('Copy invite link', async () => {
+    await bridge.writeClipboard(inviteLink(key))
     copy.replaceChildren(icon('check', 16), 'Copied')
-    setTimeout(() => copy.replaceChildren(icon('copy', 16), 'Copy channel key'), 2000)
+    setTimeout(() => copy.replaceChildren(icon('copy', 16), 'Copy invite link'), 2000)
   })
   copy.prepend(icon('copy', 16))
   d.onclose = () => {
     navigate({ name: 'channel', key })
-    if (firstRun) toast({ title: 'Your channel is ready', detail: 'Copy the key to share it.' })
+    if (firstRun) {
+      toast({ title: 'Your channel is ready', detail: 'Copy the invite link to share it.' })
+    }
   }
   setDialog(
     d,
     [
       title('Your channel is ready'),
       para(
-        'Share this key with the people you want to subscribe. Anyone who has it can join, so send it only to them.'
+        'Share this invite link with the people you want to subscribe. Anyone who has it can join, so send it only to them.'
       ),
-      h('div', { class: 'keybox', 'aria-label': 'Channel key' }, key),
+      h('div', { class: 'keybox', 'aria-label': 'Invite link' }, inviteLink(key)),
       footer(copy, button('Open channel', closeDialog, true))
     ],
     null
@@ -2204,7 +2212,47 @@ function openJoin() {
   joinForm(openDialog(), '')
 }
 
-function joinForm(d, value) {
+// Invitation links (pear2pear://<key>) from the main process. Before the library has
+// loaded, the link waits; a channel already in the library just opens; otherwise the
+// Join dialog opens with the key filled in, and nothing happens until the user joins.
+let pendingLink = null
+
+function openLink(link) {
+  const key = normalizeKey(link)
+  if (!KEY_RE.test(key)) return
+  if (busy() || state.channels === null) {
+    pendingLink = key
+    return
+  }
+  pendingLink = null
+  if (findChannel(key)) return navigate({ name: 'channel', key })
+  if (dialog) {
+    const t = toast({
+      title: 'You opened an invitation link',
+      detail: 'Finish what you’re doing here, then join the channel.',
+      actions: [
+        {
+          label: 'Join channel',
+          run: () => {
+            t.close()
+            if (dialog) closeDialog()
+            openLink(key)
+          }
+        }
+      ]
+    })
+    return
+  }
+  joinForm(openDialog(), key, true)
+}
+
+bridge.onOpenLink(openLink)
+bridge
+  .takeLink()
+  .then((link) => link && openLink(link))
+  .catch(() => {})
+
+function joinForm(d, value, fromLink = false) {
   let touched = Boolean(value)
   const input = h('textarea', {
     class: 'input',
@@ -2286,11 +2334,10 @@ function joinForm(d, value) {
       form.requestSubmit()
     }
   })
-  setDialog(
-    d,
-    [title('Join a channel'), para('Paste the channel key you were given.'), form],
-    input
-  )
+  const intro = fromLink
+    ? 'You opened an invitation link. Joining downloads this channel’s files to this computer and shares them with other subscribers.'
+    : 'Paste the channel key you were given.'
+  setDialog(d, [title('Join a channel'), para(intro), form], fromLink ? submit : input)
   d.update = check
   check()
 }
