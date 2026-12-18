@@ -177,20 +177,31 @@ async function createWindow() {
   await win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'))
 }
 
+// Settles on the worker's answer: applied, failed (`pear:updateFailed <reason>`), or
+// the worker going away. Without the last two the renderer would wait forever.
 ipcMain.handle('pear:applyUpdate', () => {
   const pipe = getWorker(mainWorkerSpecifier)
 
   return new Promise((resolve, reject) => {
+    function done(err) {
+      pipe.removeListener('data', onData)
+      pipe.removeListener('close', onClose)
+      if (err) reject(err)
+      else resolve()
+    }
     function onData(data) {
       const message = data.toString()
-
-      if (message === 'pear:updateApplied') {
-        pipe.removeListener('data', onData)
-        resolve()
+      if (message === 'pear:updateApplied') done()
+      else if (message.startsWith('pear:updateFailed')) {
+        done(new Error(message.slice('pear:updateFailed'.length).trim() || 'Update failed'))
       }
+    }
+    function onClose() {
+      done(new Error('The sharing service stopped'))
     }
 
     pipe.on('data', onData)
+    pipe.on('close', onClose)
     pipe.write('pear:applyUpdate')
   })
 })

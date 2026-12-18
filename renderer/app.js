@@ -212,7 +212,9 @@ async function applyUpdate() {
   } catch (err) {
     state.update = 'available'
     render()
-    toast({ kind: 'error', title: 'Couldn’t apply the update', detail: err.message })
+    // Electron prefixes errors from the main process; show only the reason.
+    const detail = err.message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
+    toast({ kind: 'error', title: 'Couldn’t apply the update', detail })
   }
 }
 
