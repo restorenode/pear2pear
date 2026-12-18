@@ -14,12 +14,12 @@ steps in order; each one says what you should see.
 
 Run these on every change. They need `bare` on your PATH (`npm i -g bare`).
 
-| Command         | What it proves                                                                                                                                                                                            | Time     |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| `npm run lint`  | Formatting and lint rules (the same check as CI)                                                                                                                                                          | seconds  |
-| `npm test`      | Backend create, publish, subscribe, empty channels, restart and re-seeding; progress; readiness consent and proofs; leaving and storage recovery; CLI commands; Pear OTA eligibility by installation type | ~45 s    |
-| `npm run spike` | Three peers: a second subscriber gets the file from the first after the publisher leaves                                                                                                                  | ~10 s    |
-| `npm run e2e`   | Reliability across real processes, see below                                                                                                                                                              | ~1–2 min |
+| Command         | What it proves                                                                                                                                                                                                                                                      | Time     |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| `npm run lint`  | Formatting and lint rules (the same check as CI)                                                                                                                                                                                                                    | seconds  |
+| `npm test`      | Backend create, publish, subscribe, empty channels, restart and re-seeding; progress; readiness consent and proofs; leaving and storage recovery; CLI commands; Pear OTA eligibility by installation type; Apply update settling on reply, failure, exit or timeout | ~45 s    |
+| `npm run spike` | Three peers: a second subscriber gets the file from the first after the publisher leaves                                                                                                                                                                            | ~10 s    |
+| `npm run e2e`   | Reliability across real processes, see below                                                                                                                                                                                                                        | ~1–2 min |
 
 `npm run e2e` runs each peer in its own Bare process on a local test network and kills
 them with `SIGKILL`, like a crash or power loss. It uses a 1 GiB file by default

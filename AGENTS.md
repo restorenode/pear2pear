@@ -39,7 +39,7 @@ npm run lint                         # prettier --check . && lunte  (CI runs thi
 npm run format                       # prettier --write . && lunte --fix
 npm run package                      # → out/Pear2Pear-<platform>-<arch>/
 npm run make                         # → installers in out/make/
-npm test                             # lib/ end to end (Bare, local testnet), CLI and OTA platform selection
+npm test                             # lib/ end to end (Bare, local testnet), CLI, OTA platform selection and the apply timeout
 npm run spike                        # Pear2Pear 3-peer replication check (Bare, local testnet; -- --public for real DHT)
 npm run test:hypercore -- <versions>  # progress + readiness tests against other Hypercore versions (before bumping the pin)
 npm run cli -- <command>             # the CLI (Bare); needs `bare` on PATH

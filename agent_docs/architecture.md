@@ -113,8 +113,8 @@ The code is small — read it for the wiring; below are only the non-obvious fac
   native frame. `renderer/index.html` sets a CSP allowing only local scripts, styles
   and fonts — no remote assets.
 - `pear:applyUpdate` is hardwired to `'/workers/main.js'` and lazily respawns a dead
-  worker. Main rejects when the worker reports `pear:updateFailed` or the pipe
-  closes, but it has no timeout if a live worker never replies.
+  worker. Main (`electron/apply-update.js`) rejects when the worker reports
+  `pear:updateFailed`, the pipe closes, or no answer arrives within 5 minutes.
 - `sendToAll` broadcasts every worker channel to **all** windows; nothing restarts
   a crashed worker.
 - Per-platform storage dir is chosen in `getWorker()` (dev:

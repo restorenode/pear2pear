@@ -46,9 +46,9 @@ shared across app releases and the CLI is a bonus.
   MAS, Windows MSIX and Linux AppImage. Snap, Flatpak and MAS rely on stores.
   Availability is unit-tested; target-platform installation and update behavior
   still needs manual validation.
-- `pear:applyUpdate` rejects a reported worker failure or a closed pipe, but a
-  worker that stays alive without replying has no timeout. This is a lower-priority
-  reliability follow-up, not evidence of a reproduced hang.
+- Resolved: `pear:applyUpdate` now also rejects when a live worker doesn't answer
+  within 5 minutes, and a repeated apply reports the first attempt's outcome
+  instead of relaunching without the update. `test/updates.js` covers the timeout.
 
 The [release checklist](releasing.md#release-checklist) lists the concrete gates.
 [Channel access and privacy](security.md) describes what a channel key reveals,

@@ -153,6 +153,11 @@ async function onFeedMessage(message) {
   }
 }
 
+// One apply per run. A repeated request, say after main stopped waiting, gets the
+// first attempt's outcome: the updater runs applyUpdate() once and would report a
+// second call as done without applying anything.
+let applying = null
+
 pipe.on('data', async (data) => {
   const message = data.toString()
   if (message.startsWith(FEED_PREFIX)) {
@@ -165,8 +170,8 @@ pipe.on('data', async (data) => {
   }
 
   try {
-    await pear.ready()
-    await pear.updater.applyUpdate()
+    applying ??= pear.ready().then(() => pear.updater.applyUpdate())
+    await applying
     pipe.write('pear:updateApplied')
   } catch (err) {
     pipe.write('pear:updateFailed ' + err.message)

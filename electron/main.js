@@ -5,6 +5,7 @@ const fs = require('fs')
 const PearRuntime = require('pear-runtime')
 const FramedStream = require('framed-stream')
 const canApplyPearUpdate = require('./updates')
+const requestApply = require('./apply-update')
 
 const { isMac, isLinux, isWindows } = require('which-runtime')
 const { command, flag, arg } = require('paparam')
@@ -177,34 +178,8 @@ async function createWindow() {
   await win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'))
 }
 
-// Settles on the worker's answer: applied, failed (`pear:updateFailed <reason>`), or
-// the worker going away. Without the last two the renderer would wait forever.
-ipcMain.handle('pear:applyUpdate', () => {
-  const pipe = getWorker(mainWorkerSpecifier)
-
-  return new Promise((resolve, reject) => {
-    function done(err) {
-      pipe.removeListener('data', onData)
-      pipe.removeListener('close', onClose)
-      if (err) reject(err)
-      else resolve()
-    }
-    function onData(data) {
-      const message = data.toString()
-      if (message === 'pear:updateApplied') done()
-      else if (message.startsWith('pear:updateFailed')) {
-        done(new Error(message.slice('pear:updateFailed'.length).trim() || 'Update failed'))
-      }
-    }
-    function onClose() {
-      done(new Error('The sharing service stopped'))
-    }
-
-    pipe.on('data', onData)
-    pipe.on('close', onClose)
-    pipe.write('pear:applyUpdate')
-  })
-})
+// Settles on the worker's answer, its exit or a timeout (electron/apply-update.js).
+ipcMain.handle('pear:applyUpdate', () => requestApply(getWorker(mainWorkerSpecifier)))
 // Native pickers and clipboard for the renderer, which is sandboxed.
 ipcMain.handle('app:pickFiles', async (evt) => {
   const win = BrowserWindow.fromWebContents(evt.sender)

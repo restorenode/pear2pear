@@ -22,10 +22,13 @@ Apply:
   Windows MSIX and Linux AppImage. `electron/updates.js` disables it for Mac App
   Store, Windows `.exe`, Snap, Flatpak and unpackaged runs. Snap and Flatpak update
   through their stores; their read-only mounts cannot be swapped by the updater.
-- The updater has a one-shot apply latch. The worker catches apply failures and
-  sends `pear:updateFailed`; main rejects the renderer promise on that reply or
-  when the worker pipe closes. A worker that stays alive without replying still
-  has no timeout.
+- The updater has a one-shot apply latch: a second `applyUpdate()` returns at once
+  without applying. The worker therefore keeps the first attempt's promise and
+  answers every later `pear:applyUpdate` with that outcome, so a retry never
+  relaunches into the old version. It catches failures and sends
+  `pear:updateFailed`. Main (`electron/apply-update.js`) rejects the renderer
+  promise on that reply, when the pipe closes, or after `APPLY_TIMEOUT` (5 min,
+  sized for an MSIX install) if a live worker never answers.
 - Development runs do not apply or download OTA updates (`shouldUpdate()` requires
   `app.isPackaged`), including when `--updates` is passed.
 
