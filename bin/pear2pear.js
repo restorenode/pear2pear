@@ -459,10 +459,10 @@ const save = command(
     async ({ feed }, args) => {
       const c = findChannel(await feed.list(), args.key)
       const file = filePath(c, args.file)
-      let dest = args.dest || fileName(file.path)
-      if (fs.existsSync(dest) && fs.statSync(dest).isDirectory()) {
-        dest = path.join(dest, fileName(file.path))
-      }
+      // The base name only: another writer could have put folders under /files/.
+      const name = path.basename(fileName(file.path))
+      let dest = args.dest || name
+      if (fs.existsSync(dest) && fs.statSync(dest).isDirectory()) dest = path.join(dest, name)
       if (fs.existsSync(dest)) throw new Error(dest + ' already exists')
       const source = await feed.createReadStream(c.key, file.path)
       await new Promise((resolve, reject) => {

@@ -220,6 +220,12 @@ async function applyUpdate() {
 
 // --- Layout ------------------------------------------------------------------------
 
+// Files can't be dropped on the window (publishing uses the picker): stop the browser
+// from trying to open them. The main process blocks the navigation as well.
+for (const type of ['dragover', 'drop']) {
+  document.addEventListener(type, (evt) => evt.preventDefault())
+}
+
 const root = document.getElementById('app')
 const dialogLayer = document.getElementById('dialogs')
 const toastLayer = document.getElementById('toasts')

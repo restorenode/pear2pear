@@ -166,6 +166,11 @@ async function createWindow() {
     }
   })
 
+  // The window only ever shows the app. Without this, a file dropped on it would open
+  // in its place, and the preload would hand that page the bridge to the worker.
+  win.webContents.on('will-navigate', (evt) => evt.preventDefault())
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+
   const devServerUrl = process.env.PEAR_DEV_SERVER_URL
 
   if (devServerUrl) {
@@ -232,6 +237,8 @@ nativeTheme.on('updated', () => {
 })
 
 ipcMain.handle('pear:startWorker', (evt, filename) => {
+  // Only the app's own worker: the renderer must not start arbitrary files.
+  if (filename !== mainWorkerSpecifier) throw new Error('Unknown worker: ' + filename)
   getWorker(filename)
   return true
 })
