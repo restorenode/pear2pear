@@ -77,7 +77,11 @@ SPDX value, say `Apache-2.0`. The CLI package contains only Pear2Pear's own code
 4. **Stage.** `pear build` the deployment folder, then `pear stage` it to the
    release line and `pear seed` it. Keep the deployment folder **outside** this
    repository, so the next package doesn't include it.
-5. **Try the update** from the previous version to the new one, as in the OTA test.
+5. **Rehearse on the staging link.** Build the release twice with
+   `UPGRADE_KEY=<staging link>` (this version and a higher one), install the first
+   with `pear install` in a clean macOS environment, and update it to the second:
+   [Staged release rehearsal](testing.md#staged-release-rehearsal-on-one-mac).
+   Sign production only after it passes.
 6. **Provision and sign** for production: `pear provision`, then
    `pear multisig` request → sign (quorum of signers) → verify → commit. The README
    and the [Pear deployment docs](https://docs.pears.com/pear/how-to/operate-an-app/manual-deployment/deployment/)

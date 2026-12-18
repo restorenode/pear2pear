@@ -8,6 +8,7 @@ steps in order; each one says what you should see.
 - [Platform evidence](#platform-evidence)
 - [Cross-device test](#cross-device-test)
 - [OTA update test](#ota-update-test)
+- [Staged release rehearsal on one Mac](#staged-release-rehearsal-on-one-mac)
 - [Results log](#results-log)
 
 ## Automated checks
@@ -234,6 +235,91 @@ L=pear://<the link it printed>
 Stop the seeder with Ctrl+C when you're done. Snap and Flatpak installs can't apply
 OTA updates; they update through their stores.
 
+## Staged release rehearsal on one Mac
+
+Run this before signing a production release. It installs Pear2Pear with
+`pear install` into a clean macOS environment from a **staging** link, then
+updates it over the air from that same link. Production (`pear.json`, the multisig
+link) is not involved: the staging builds follow the staging link, not
+`package.json#upgrade`.
+
+Staging, seeding and every later `pear stage` need the maintainer's go-ahead
+(AGENTS.md).
+
+### The staging release line
+
+| What               | Where                                                          |
+| ------------------ | -------------------------------------------------------------- |
+| Staging link `S`   | `pear://ksoqobmweq1i8884oup3gd1wt5jepx3hmheej3repytzy5xue8ny`  |
+| Staging builds     | `../pear2pear-release/staging/apps/1.0.0` and `apps/1.0.1`     |
+| Deployment folders | `../pear2pear-release/staging/deploy-1.0.0` and `deploy-1.0.1` |
+
+The folder sits next to the repository, outside it. The builds are macOS arm64
+only. They were made like this, without committing the version change:
+
+```sh
+S=pear://ksoqobmweq1i8884oup3gd1wt5jepx3hmheej3repytzy5xue8ny
+UPGRADE_KEY=$S npm run package                         # 1.0.0, copy the app to apps/1.0.0
+npm pkg set version=1.0.1
+UPGRADE_KEY=$S npm run package                         # 1.0.1, copy the app to apps/1.0.1
+npm pkg set version=1.0.0                              # back to the committed version
+pear build --package apps/<v>/Pear2Pear.app/Contents/Resources/app/package.json \
+  --darwin-arm64-app apps/<v>/Pear2Pear.app --target deploy-<v>
+```
+
+Only this Mac can write to `S`: `pear touch` keeps its key in this account's Pear
+storage.
+
+### Choose a clean environment
+
+Pear keeps its own data per macOS user (`~/Library/Application Support/pear`), and
+`pear install` puts apps in that user's Applications folder, so either option below
+starts with no Pear, no Pear2Pear and no app data.
+
+- **A macOS virtual machine (recommended).** On Apple Silicon, a free tool such as
+  UTM can install macOS from Apple's restore image (IPSW). It is the closest thing
+  to a second Mac: Gatekeeper at its defaults, no developer tools, and its own
+  address behind the host's network address translation. Allow about 60 GB of disk
+  and a 15 GB download.
+- **A second user account.** System Settings → Users & Groups → Add User, as a
+  Standard user. Quicker, but it shares the Mac's security settings and network,
+  so it says less about Gatekeeper and nothing about reaching peers on another
+  network. Use fast user switching, so that your own account, which runs the
+  seeder, stays logged in.
+
+Neither option tests Intel Macs, Windows, Linux or a second network. The
+[cross-device test](#cross-device-test) still covers those.
+
+### Run it
+
+| #   | Where | Do                                                                                                                                                                    | You should see                                                                                                          |
+| --- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| R1  | Host  | `pear stage --dry-run $S deploy-1.0.0`, read the file list, then `pear stage $S deploy-1.0.0`                                                                         | The dry run lists `package.json` and `by-arch/darwin-arm64/app/Pear2Pear.app`; the stage prints a versioned link        |
+| R2  | Host  | `pear seed --no-tty --json $S`; leave it running                                                                                                                      | A `stats` line with `semver` 1.0.0. Note `firewalled`                                                                   |
+| R3  | Clean | Install the Pear CLI: `curl -fsSL https://install.pears.com/pear.sh \| sh`, then follow the PATH instructions it prints (no Node.js needed)                           | `pear help` works in a new terminal                                                                                     |
+| R4  | Clean | `pear install pear://ksoqobmweq1i8884oup3gd1wt5jepx3hmheej3repytzy5xue8ny`                                                                                            | The app is installed. Write down where: the Pear docs give both `~/Applications` and `/Applications`                    |
+| R5  | Clean | Before opening it: `xattr -l <app>`, `codesign -dv <app>` and `spctl -a -vv <app>`                                                                                    | Record whether `com.apple.quarantine` is set. `spctl` rejects the app: the build is only ad-hoc signed                  |
+| R6  | Clean | Open Pear2Pear from Finder                                                                                                                                            | Record exactly what happens: it opens, or macOS blocks it (and which message)                                           |
+| R7  | Clean | Only if it was blocked: System Settings → Privacy & Security → Open Anyway. Failing that, `xattr -dr com.apple.quarantine <app>`                                      | Record which step it took. Users without a signed build would need the same                                             |
+| R8  | Clean | Pear2Pear → About Pear2Pear                                                                                                                                           | Version 1.0.0; "Sharing service: Connected" at the bottom of the window                                                 |
+| R9  | Both  | On the host, open `apps/1.0.0/Pear2Pear.app` with `--storage ~/p2p-host`; create a channel and publish a file; copy the invite link; join it in the clean environment | The file downloads and its SHA-256 matches. Optionally, turn on readiness sharing and check the host's View subscribers |
+| R10 | Host  | Quit the clean app. `pear stage --dry-run $S deploy-1.0.1`, then `pear stage $S deploy-1.0.1`. Keep the seeder running                                                | The seeder's `semver` becomes 1.0.1                                                                                     |
+| R11 | Clean | Open Pear2Pear again                                                                                                                                                  | Within about a minute: "An update is available". The seeder's `upload.totalBytes` grows                                 |
+| R12 | Clean | Click Apply update                                                                                                                                                    | The app quits and reopens by itself; the banner is gone                                                                 |
+| R13 | Clean | About Pear2Pear, `defaults read <app>/Contents/Info.plist CFBundleShortVersionString`, and `xattr -l <app>` again                                                     | 1.0.1 in both; record whether the updated app opened without a prompt                                                   |
+| R14 | Clean | Open the channel from R9                                                                                                                                              | Still subscribed, files still "On this device": the update kept the app's data                                          |
+
+The app checks for updates right after it starts. After its first minute it waits
+a random delay of up to an hour, so in R11 open the app after staging 1.0.1, not
+before.
+
+### Clean up
+
+Stop the seeder with Ctrl+C. In the clean environment, quit Pear2Pear and delete
+the app (there is no `pear uninstall`). Delete the VM or the test account when the
+rehearsal is no longer needed. Copy the R1–R14 results into the
+[results log](#results-log) and keep the staging link for the next rehearsal.
+
 ## Results log
 
 Add a row per run. Note the build, the platforms, the network types and anything
@@ -248,4 +334,5 @@ unexpected.
 | 2026-12-18 | 1.0.0, macOS arm64 Bare peers                    | Independent audit run: `npm run e2e`, 1 GiB, local test network                                          | All 6 checks pass; publisher peak RSS 201 MiB, subscriber peak RSS 235 MiB; resumed at 31%; hashes matched offline and after re-seeding                                                                                                                                         |
 | 2026-12-18 | 1.0.0, macOS arm64 Bare peers                    | Post-fix regression: `npm run e2e`, 1 GiB, local test network                                            | All 6 checks pass; publisher peak RSS 226 MiB, subscriber peak RSS 240 MiB; resumed at 30%; offline and re-seeded hashes matched; progress max block gap 0.00%                                                                                                                  |
 | 2026-12-18 | 1.0.0 release candidate, macOS arm64 and x64     | Production update link; `npm test`, 1 GiB `npm run e2e`, packaged checks; `pear build` output not staged | All pass. arm64: 17/17 packaged worker checks, boot from the `pear build` copy. x64: boot under Rosetta with the worker answering                                                                                                                                               |
+| —          | —                                                | Staged release rehearsal R1–R14 (`pear://ksoqobmwe…`)                                                    | Not run yet; builds and deployment folders prepared                                                                                                                                                                                                                             |
 | —          | —                                                | Cross-device stages 1–5                                                                                  | Not run yet                                                                                                                                                                                                                                                                     |
