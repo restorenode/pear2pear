@@ -72,6 +72,11 @@ well-formed key committed.
 - Library records (`add`, `share`, `withdrawn`) in the local `pear2pear/library` core
   and report records in `pear2pear/readiness`: stored on users' disks, so new code must
   keep reading old records
+- Channel manifest `/channel.json` (`{title, icon, createdAt, description?}`): written
+  by the publisher, replicated to every subscriber, read by every installed version.
+  `updateManifest()` keeps fields it doesn't know, and readers must clean what they
+  read (`iconKey`, `cleanDescription`, title length), since a manifest can hold
+  anything
 - Channel icon keys: `ICONS` in `lib/channel.js` ↔ `CHANNEL_ICONS` in
   `renderer/lib/icons.js`. The key is stored in each channel's `/channel.json`, which
   subscribers replicate, so renaming a key changes published channels (unknown keys

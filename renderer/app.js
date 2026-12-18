@@ -9,6 +9,7 @@ const FEED_PREFIX = 'pear2pear:'
 const KEY_RE = /^[0-9a-f]{64}$/
 const MAX_TITLE = 60
 const MAX_NAME = 40 // readiness display name, as lib/readiness.js cuts it
+const MAX_DESCRIPTION = 280 // as lib/channel.js checks it
 const VIRTUAL_ABOVE = 200 // file rows rendered in a window above this
 const NARROW = window.matchMedia('(max-width: 999px)')
 const HAS_CHANNELS = 'pear2pear:hasChannels' // localStorage: skip Welcome while starting
@@ -869,6 +870,7 @@ function channelHead(c) {
       'div',
       { class: 'titles' },
       h('div', { class: 'title-row' }, well(c, 24), h('h1', null, displayTitle(c))),
+      description(c),
       h(
         'div',
         { class: 'chips' },
@@ -1706,9 +1708,10 @@ function openCreate() {
   createForm(openDialog(), '')
 }
 
-function createForm(d, value, chosen = 'default') {
+function createForm(d, value, chosen = 'default', about = '') {
   let attempted = false
   const picker = iconPicker(chosen)
+  const describe = descriptionField('create-description', about)
   const input = h('input', {
     class: 'input',
     id: 'create-title',
@@ -1732,7 +1735,7 @@ function createForm(d, value, chosen = 'default') {
     input.classList.toggle('invalid', Boolean(message))
     input.setAttribute('aria-invalid', String(Boolean(message)))
     submit.disabled = busy()
-    return text && text.length <= MAX_TITLE ? text : null
+    return text && text.length <= MAX_TITLE && describe.check() !== null ? text : null
   }
   input.addEventListener('input', check)
   const form = h(
@@ -1743,14 +1746,15 @@ function createForm(d, value, chosen = 'default') {
         evt.preventDefault()
         attempted = true
         const text = check()
-        if (!text || busy()) return input.focus()
-        createRun(d, text, picker.value())
+        if (!text || busy()) return (describe.check() === null ? describe.input : input).focus()
+        createRun(d, text, picker.value(), describe.check())
       }
     },
     h('label', { for: 'create-title' }, 'Channel title'),
     h('div', { class: 'row' }, input),
     hint,
     error,
+    describe.el,
     picker.el,
     footer(button('Cancel', closeDialog), submit)
   )
@@ -1765,6 +1769,114 @@ function createForm(d, value, chosen = 'default') {
   )
   d.update = check
   check()
+}
+
+// --- Descriptions ------------------------------------------------------------------
+
+// The publisher's description under the title. Publishers get Add or Edit.
+function description(c) {
+  const publisher = c.role === 'publisher'
+  if (!c.description && !publisher) return null
+  const edit = publisher
+    ? h(
+        'button',
+        {
+          class: 'btn link',
+          type: 'button',
+          'data-fid': 'describe',
+          disabled: busy(),
+          onclick: () => openDescribe(c.key)
+        },
+        c.description ? 'Edit description' : 'Add a description'
+      )
+    : null
+  if (!c.description) return h('div', { class: 'description-row' }, edit)
+  return h(
+    'div',
+    { class: 'description-row' },
+    h('p', { class: 'description' }, c.description),
+    edit
+  )
+}
+
+// A description textarea with its counter. check() returns the text, or null when
+// it is too long.
+function descriptionField(id, value) {
+  const input = h('textarea', {
+    class: 'input prose',
+    id,
+    rows: 4,
+    placeholder: 'What subscribers will find here',
+    'aria-describedby': id + '-hint ' + id + '-error'
+  })
+  input.value = value
+  const hint = h('div', { class: 'hint', id: id + '-hint' })
+  const error = h('div', { class: 'error', id: id + '-error', role: 'alert' })
+  const check = () => {
+    const text = input.value.trim()
+    hint.textContent = text.length + ' of ' + MAX_DESCRIPTION + ' characters'
+    const message =
+      text.length > MAX_DESCRIPTION ? 'Use ' + MAX_DESCRIPTION + ' characters or fewer.' : ''
+    showError(error, message)
+    input.classList.toggle('invalid', Boolean(message))
+    input.setAttribute('aria-invalid', String(Boolean(message)))
+    return message ? null : text
+  }
+  input.addEventListener('input', check)
+  check()
+  return {
+    input,
+    check,
+    el: h(
+      'div',
+      { class: 'field nested' },
+      h('label', { for: id }, 'Description (optional)'),
+      input,
+      hint,
+      error
+    )
+  }
+}
+
+function openDescribe(key) {
+  const c = findChannel(key)
+  if (busy() || dialog || !c) return
+  const d = openDialog()
+  const field = descriptionField('edit-description', c.description || '')
+  const error = h('div', { class: 'error', role: 'alert' })
+  const submit = h('button', { class: 'btn large primary', type: 'submit' }, 'Save')
+  const form = h(
+    'form',
+    {
+      class: 'field',
+      onsubmit: async (evt) => {
+        evt.preventDefault()
+        const text = field.check()
+        if (text === null || busy()) return field.input.focus()
+        submit.disabled = true
+        try {
+          await request('describe', { key, description: text })
+          closeDialog()
+          announce(text ? 'Description saved' : 'Description removed')
+        } catch (err) {
+          showError(error, err.message)
+          submit.disabled = false
+        }
+      }
+    },
+    field.el,
+    error,
+    footer(button('Cancel', closeDialog), submit)
+  )
+  setDialog(
+    d,
+    [
+      title(c.description ? 'Edit description' : 'Add a description'),
+      para('Subscribers see it under the channel name, including those who already joined.'),
+      form
+    ],
+    field.input
+  )
 }
 
 // Optional channel icon: a radiogroup, arrow keys move and select, Tab enters/leaves.
@@ -1834,7 +1946,7 @@ function iconPicker(initial) {
   return { el, value: () => value }
 }
 
-async function createRun(d, text, chosen) {
+async function createRun(d, text, chosen, description) {
   const firstRun = (state.channels || []).length === 0
   setDialog(d, [
     title('Create a channel'),
@@ -1843,14 +1955,14 @@ async function createRun(d, text, chosen) {
   ])
   let key
   try {
-    key = await request('create', { title: text, icon: chosen })
+    key = await request('create', { title: text, icon: chosen, description })
   } catch {
     setDialog(d, [
       title('Couldn’t create the channel'),
       para('Nothing was created. Try again.'),
       footer(
         button('Cancel', closeDialog),
-        button('Try again', () => createRun(d, text, chosen), true)
+        button('Try again', () => createRun(d, text, chosen, description), true)
       )
     ])
     return
@@ -2074,6 +2186,7 @@ function joinSubscribed(d, key) {
       { class: 'center' },
       well(c, 24),
       h('strong', { class: 'channel-link', style: { cursor: 'default' } }, displayTitle(c)),
+      c.description ? h('p', { class: 'description' }, c.description) : null,
       peers
     ),
     para('Files download on their own. As they arrive, you help pass them to others.'),

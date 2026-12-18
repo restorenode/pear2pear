@@ -80,13 +80,13 @@ Pear2Pear.exe --storage %USERPROFILE%\p2p-test        # Windows
 
 ### Stage 1: publish (device A)
 
-| #   | Do                                                                            | You should see                                                              |
-| --- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| 1.1 | Launch the app with an empty storage folder                                   | Welcome screen; "Sharing service: Connected" at the bottom                  |
-| 1.2 | Create channel → title "Field test", pick an icon → Create channel            | "Your channel is ready" with the 64-character key                           |
-| 1.3 | Copy channel key, send it to B and C (chat, email)                            | "Copied" on the button                                                      |
-| 1.4 | Open channel → Publish files → in the system picker select all three files    | "Adding 3 files…" toast; the rows appear with their sizes, "On this device" |
-| 1.5 | Make a file unreadable (`chmod 000 locked.txt`), then publish it with another | "Couldn't publish 1 file" with Try again; the others are unaffected         |
+| #   | Do                                                                                         | You should see                                                                           |
+| --- | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| 1.1 | Launch the app with an empty storage folder                                                | Welcome screen; "Sharing service: Connected" at the bottom                               |
+| 1.2 | Create channel → title "Field test", a two-line description, pick an icon → Create channel | "Your channel is ready" with the 64-character key; the description shows under the title |
+| 1.3 | Copy channel key, send it to B and C (chat, email)                                         | "Copied" on the button                                                                   |
+| 1.4 | Open channel → Publish files → in the system picker select all three files                 | "Adding 3 files…" toast; the rows appear with their sizes, "On this device"              |
+| 1.5 | Make a file unreadable (`chmod 000 locked.txt`), then publish it with another              | "Couldn't publish 1 file" with Try again; the others are unaffected                      |
 
 ### Stage 2: subscribe on the same network (device B)
 
@@ -96,6 +96,7 @@ Pear2Pear.exe --storage %USERPROFILE%\p2p-test        # Windows
 | 2.2 | View channel                                            | Status _Syncing_ with a progress panel (percent, MB of total, speed, time left) and a meter on the downloading file; then _Ready_, the panel goes away and all files are "On this device". A shows "1 peer connected" |
 | 2.3 | Save a copy… on the large file, keep the suggested name | Save panel opens in Downloads; "Copy saved"; `shasum -a 256` matches the hash from A                                                                                                                                  |
 | 2.4 | On A, publish one more file                             | B downloads it on its own within seconds                                                                                                                                                                              |
+| 2.5 | On A, Edit description → change it → Save               | B shows the new description within seconds, without rejoining                                                                                                                                                         |
 
 ### Stage 3: interruptions (A and B)
 

@@ -9,6 +9,9 @@ teams. A publisher creates a channel and adds files; subscribers download them
 automatically, and every subscriber shares what it has, so content keeps spreading
 even after the publisher goes offline. No servers.
 
+Each channel has a title, an icon and an optional description that the publisher can
+edit later.
+
 Subscribers can choose to share their readiness with the publisher, per channel and
 off by default. The publisher then sees who has everything, who is still syncing and
 the last report from anyone offline. What a subscriber's app reports is kept apart

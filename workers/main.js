@@ -100,7 +100,8 @@ function scheduleState() {
 
 const commands = {
   list: () => feed.list(),
-  create: ({ title, icon }) => feed.create(title, icon),
+  create: ({ title, icon, description }) => feed.create(title, icon, description),
+  describe: ({ key, description }) => feed.describe(key, description),
   subscribe: ({ key }) => feed.subscribe(key),
   setSharing: ({ key, on, name }) => feed.setSharing(key, on, name),
   // Paths come from the native picker in the main process. Each file is streamed

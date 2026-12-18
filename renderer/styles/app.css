@@ -1473,6 +1473,43 @@ textarea.input:focus {
   gap: 12px;
 }
 
+.description-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.description-row .btn.link {
+  height: 28px;
+  padding: 0;
+  margin-bottom: -4px;
+}
+
+.description {
+  margin: 0;
+  max-width: 72ch;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.5;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.dialog .center .description {
+  font-size: 14px;
+}
+
+textarea.input.prose {
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 21px;
+}
+
+.field.nested {
+  margin-top: 10px;
+}
+
 .icon-field {
   display: flex;
   flex-direction: column;

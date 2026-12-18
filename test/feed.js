@@ -27,7 +27,11 @@ async function main() {
   const { bootstrap } = testnet
 
   const teacher = await startPeer('teacher', bootstrap)
-  const key = await teacher.feed.create('Workshop 1', 'code')
+  const key = await teacher.feed.create(
+    'Workshop 1',
+    'code',
+    '  Slides and recordings.\r\n\n\n\nWeekly. '
+  )
   await teacher.feed.publish(key, 'welcome.md', Buffer.from('# Welcome\n'))
   assert((await teacher.feed.list())[0].title === 'Workshop 1', 'teacher sees its channel')
 
@@ -73,6 +77,29 @@ async function main() {
   let tooLong = null
   await teacher.feed.create('x'.repeat(61)).catch((err) => (tooLong = err))
   assert(tooLong !== null, 'titles over 60 characters are refused')
+
+  // descriptions: cleaned, replicated, editable by the publisher only
+  await waitFor(
+    student.feed,
+    (c) => c.description === 'Slides and recordings.\n\nWeekly.',
+    'student sees the cleaned description'
+  )
+  await teacher.feed.describe(key, 'Now with exercises.')
+  await waitFor(
+    student.feed,
+    (c) => c.description === 'Now with exercises.' && c.title === 'Workshop 1' && c.icon === 'code',
+    'an edited description reaches the student; title and icon are kept'
+  )
+  let denied = null
+  await student.feed.describe(key, 'hijack').catch((err) => (denied = err))
+  assert(denied !== null, 'a subscriber cannot edit the description')
+  let longText = null
+  await teacher.feed.describe(key, 'x'.repeat(281)).catch((err) => (longText = err))
+  assert(longText !== null, 'descriptions over 280 characters are refused')
+  assert(
+    (await teacher.feed.list()).find((c) => c.key === other).description === '',
+    'no description is empty'
+  )
 
   // 3. restart, offline
   await student.close()
