@@ -75,7 +75,32 @@ function localCount(c) {
   const total = c.files.length
   if (total === 0) return 'No files yet'
   const local = c.files.filter((f) => f.local).length
-  return local + ' of ' + total + plural(total, ' file', ' files')
+  const text = local + ' of ' + total + plural(total, ' file', ' files')
+  if (c.complete || !c.bytes || c.bytes.local === 0) return text
+  return text + ' · ' + percent(c.bytes.local, c.bytes.total) + '%'
+}
+
+// Download progress comes from the worker's byte counts (blocks stored and verified
+// on this device), never from peer counts. Only a complete file shows 100%.
+function percent(local, total) {
+  if (!total || local >= total) return 100
+  return Math.min(99, Math.floor((local * 100) / total))
+}
+
+function meter(value) {
+  return h(
+    'span',
+    { class: 'meter', 'aria-hidden': 'true' },
+    h('span', { style: { width: value + '%' } })
+  )
+}
+
+function timeLeft(seconds) {
+  if (seconds < 60) return 'less than a minute left'
+  const minutes = Math.round(seconds / 60)
+  if (minutes < 90) return 'about ' + minutes + ' min left'
+  const hours = Math.round(minutes / 60)
+  return 'about ' + hours + plural(hours, ' hour left', ' hours left')
 }
 
 // --- Worker protocol (pear2pear: + JSON) --------------------------------------------
@@ -768,7 +793,7 @@ function buildLibrary() {
 
 function buildChannel(c) {
   const publisher = c.role === 'publisher'
-  const parts = [channelHead(c), keyBar(c)]
+  const parts = [channelHead(c), keyBar(c), transfer(c)].filter(Boolean)
 
   let line
   if (publisher) {
@@ -844,6 +869,38 @@ function channelHead(c) {
       )
     ),
     c.role === 'publisher' ? publishButton(c, 'publish') : null
+  )
+}
+
+// Subscriber download summary: how much is here, how fast it arrives, time left.
+function transfer(c) {
+  if (c.role === 'publisher' || c.complete || !c.bytes || c.bytes.total === 0) return null
+  const { local, total } = c.bytes
+  const value = percent(local, total)
+  const amount = formatSize(local) + ' of ' + formatSize(total) + ' on this device'
+  let detail
+  if (c.rate > 0) detail = formatSize(c.rate) + '/s · ' + timeLeft((total - local) / c.rate)
+  else if (c.peers === 0) detail = 'Paused until a peer is reachable'
+  else detail = 'No data arriving right now'
+  return h(
+    'div',
+    {
+      class: 'transfer',
+      role: 'progressbar',
+      'aria-label': 'Download progress',
+      'aria-valuemin': '0',
+      'aria-valuemax': '100',
+      'aria-valuenow': String(value),
+      'aria-valuetext': value + '%, ' + amount + ', ' + detail
+    },
+    h(
+      'div',
+      { class: 'transfer-text' },
+      h('strong', null, value + '%'),
+      h('span', null, amount),
+      h('span', { class: 'detail' }, detail)
+    ),
+    meter(value)
   )
 }
 
@@ -993,10 +1050,26 @@ function fileTable(c) {
   return wrap
 }
 
+// Marks follow the handoff: filled = on this device, half = not here yet, dashed =
+// waiting for a peer. A file partly here adds its percentage and a meter.
 function availability(c, file) {
-  if (file.local) return { mark: 'filled', text: 'On this device' }
-  if (c.peers === 0) return { mark: 'dashed', text: 'Waiting for a peer' }
-  return { mark: 'outline', text: 'Not here yet' }
+  if (file.local) return { mark: 'filled', text: 'On this device', value: null }
+  const value = file.bytes > 0 ? percent(file.bytes, file.size) : null
+  if (c.peers === 0) {
+    const text = value === null ? 'Waiting for a peer' : value + '%, waiting for a peer'
+    return { mark: 'dashed', text, value }
+  }
+  const text = value === null ? 'Not here yet' : value + '% on this device'
+  return { mark: 'half', text, value }
+}
+
+// Compact rows have a fixed height (the virtualized table relies on it), so the
+// percentage stays in the text and the meter only shows in the wide table.
+function availabilityText(avail, withMeter) {
+  return [
+    h('span', null, avail.text),
+    withMeter && avail.value !== null ? meter(avail.value) : null
+  ]
 }
 
 function middleTruncate(name) {
@@ -1049,7 +1122,9 @@ function fileRow(c, file, index, compact) {
       )
     ),
     h('td', { class: 'muted' }, formatSize(file.size)),
-    compact ? null : h('td', { class: 'muted' }, avail.text),
+    compact
+      ? null
+      : h('td', { class: 'muted' }, h('div', { class: 'avail' }, ...availabilityText(avail, true))),
     h('td', { class: 'actions' }, save)
   )
 }
@@ -1140,7 +1215,7 @@ async function saveFile(key, path) {
   if (!dest) return
   try {
     await request('saveFile', { key, path, dest })
-    toast({ title: 'Copy saved', detail: name })
+    toast({ title: 'Copy saved', detail: dest.split(/[\\/]/).pop() })
   } catch {
     const t = toast({
       kind: 'error',

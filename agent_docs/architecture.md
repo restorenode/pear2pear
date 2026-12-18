@@ -36,6 +36,14 @@ The code is small — read it for the wiring; below are only the non-obvious fac
   between disk and the Hyperdrive. `bare-fs` must stay a **direct** dependency: it is
   otherwise only transitive and the packaged app's prune can drop it. `lib/` stays
   builtin-free (it takes streams), so fs lives in `workers/main.js` only.
+- Download progress (`lib/progress.js`) counts a file's stored blocks with Hypercore's
+  internal `core.core.bitfield.countSet()`, guarded the way `core.has()` guards it
+  (`core.state.isDefault()`), with a public `core.has()` fallback. `npm test` asserts
+  the internal path still exists and that both agree, so a Hypercore upgrade that
+  moves it fails loudly instead of slowing down. Hyperblobs stores each written chunk
+  as one block (not fixed 64 KiB), so mid-file bytes are proportional to blocks;
+  complete files are exact. The worker pushes state every second while a channel
+  downloads, every two otherwise.
 - The window draws its own 48 px top bar: macOS `hiddenInset` (traffic lights inset
   at 18,16), Windows `titleBarOverlay` (colors follow `nativeTheme`), Linux keeps the
   native frame. `renderer/index.html` sets a CSP allowing only local scripts, styles

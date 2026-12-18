@@ -14,7 +14,11 @@ npm install
 npm start          # run the app (add -- --storage <dir> for a second instance)
 npm test           # backend end to end on a local test network
 npm run spike      # three-peer replication check
+npm run e2e        # reliability: large files, crashes, reconnection, offline access
 ```
+
+To test across devices and networks, or to try an over-the-air update, follow
+[docs/testing.md](docs/testing.md).
 
 > Pear2Pear is built on Holepunch's
 > [hello-pear-electron](https://github.com/holepunchto/hello-pear-electron) template.

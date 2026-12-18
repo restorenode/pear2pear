@@ -25,7 +25,8 @@
     "install:electron": "node node_modules/electron/install.js",
     "install:macos-alias": "cd node_modules/macos-alias && node-gyp rebuild",
     "install:fs-xattr": "cd node_modules/fs-xattr && node-gyp rebuild",
-    "test": "bare test/feed.js"
+    "test": "bare test/feed.js && bare test/progress.js",
+    "e2e": "node test/e2e/run.js"
   },
   "dependencies": {
     "bare-fs": "^4.10.0",

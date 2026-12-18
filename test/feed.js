@@ -46,6 +46,13 @@ async function main() {
   await waitFor(student.feed, (c) => c.complete && c.files.length === 2, 'student got file 2')
   await waitFor(student.feed, (c) => c.sync === 'ready', 'student sync state is ready')
   assert((await teacher.feed.list())[0].sync === 'published', 'teacher sync state is published')
+  const [got] = await student.feed.list()
+  assert(
+    got.bytes.total === 10 + 1024 * 1024 &&
+      got.bytes.local === got.bytes.total &&
+      got.files.every((f) => f.bytes === f.size),
+    'student progress counts every byte'
+  )
 
   // save a copy to disk
   const copy = path.join(ROOT, 'copy.bin')
@@ -71,6 +78,10 @@ async function main() {
   assert(
     restored && restored.title === 'Workshop 1' && restored.complete,
     'library and files survive a restart'
+  )
+  assert(
+    restored.bytes.local === restored.bytes.total && restored.rate === 0,
+    'progress after a restart comes from stored data'
   )
   await student.close()
 

@@ -42,7 +42,12 @@ swarm.on('connection', (connection) => {
 const feed = new Feed(store, swarm)
 feed.onchange = scheduleState
 feed.onerror = (err) => send({ event: 'error', message: err.message })
-const stateInterval = setInterval(scheduleState, 2000) // peer counts and progress
+// Peer counts and progress: every second while something downloads, else every two.
+let downloading = false
+let tick = 0
+const stateInterval = setInterval(() => {
+  if (downloading || ++tick % 2 === 0) scheduleState()
+}, 1000)
 
 if (updaterConfig.updates !== false) {
   swarm.join(pear.updater.drive.core.discoveryKey, {
@@ -84,7 +89,9 @@ function scheduleState() {
   stateTimer = setTimeout(async () => {
     stateTimer = null
     try {
-      send({ event: 'state', channels: await feed.list() })
+      const channels = await feed.list()
+      downloading = channels.some((c) => c.rate > 0 || c.sync === 'syncing')
+      send({ event: 'state', channels })
     } catch (err) {
       send({ event: 'error', message: err.message })
     }

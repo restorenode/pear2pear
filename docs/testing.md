@@ -1,0 +1,207 @@
+# Testing Pear2Pear
+
+How to check that Pear2Pear works, from automated checks on one machine to a manual
+run across devices and networks, plus an over-the-air (OTA) update test. Follow the
+steps in order; each one says what you should see.
+
+- [Automated checks](#automated-checks)
+- [Cross-device test](#cross-device-test)
+- [OTA update test](#ota-update-test)
+- [Results log](#results-log)
+
+## Automated checks
+
+Run these on every change. They need `bare` on your PATH (`npm i -g bare`).
+
+| Command         | What it proves                                                                                                                                                                             | Time     |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- |
+| `npm run lint`  | Formatting and lint rules (the same check as CI)                                                                                                                                           | seconds  |
+| `npm test`      | The backend (`lib/feed.js`): create, publish, subscribe, auto-download, restart, re-seed, icons, sync states. Progress (`lib/progress.js`): exact block counts on partial downloads, speed | ~10 s    |
+| `npm run spike` | Three peers: a second subscriber gets the file from the first after the publisher leaves                                                                                                   | ~10 s    |
+| `npm run e2e`   | Reliability across real processes, see below                                                                                                                                               | ~1–2 min |
+
+`npm run e2e` runs each peer in its own Bare process on a local test network and kills
+them with `SIGKILL`, like a crash or power loss. It uses a 1 GiB file by default
+(`E2E_SIZE_MB=4096 npm run e2e` for 4 GiB) and needs about four times the file size
+in free disk. It checks:
+
+1. **Large files stream.** The publisher adds the file from disk; peak memory stays
+   under 256 MiB whatever the file size.
+2. **Interrupted downloads resume.** A subscriber killed at 30% restarts with what it
+   already stored and continues from there.
+3. **Reconnection.** The publisher is killed mid-download. The subscriber shows
+   _waiting_ with 0 peers, then finishes on its own once the publisher is back.
+4. **Persistence and offline access.** With no network at all, the subscriber reopens,
+   lists the channel and saves a byte-identical copy (SHA-256 checked).
+5. **Re-seeding.** With the publisher offline, a second subscriber gets the whole file
+   from the first one, byte-identical.
+6. **Progress.** What the app shows stays within 1% of the blocks actually stored,
+   never goes backwards, picks up where it was after the crash, ends at the exact file
+   size, and its speed is within 2× of the measured transfer rate.
+
+To pair a scripted peer with the desktop app on another machine, run a peer on the
+public network:
+
+```sh
+bare test/e2e/peer.js subscribe /tmp/p2p-sub public <channel key>   # follow a channel
+bare test/e2e/peer.js publish /tmp/p2p-pub public ./some-file.bin  # publish a file
+```
+
+Each prints one JSON line per event (`progress`, `peers`, `sync`).
+
+## Cross-device test
+
+### What you need
+
+- **Three devices:** A (publisher), B and C (subscribers). Use at least two
+  operating systems if you can.
+- **Two networks:** for example home Wi-Fi and a phone hotspot. Stage 4 needs B and
+  C on different networks from A.
+- The same Pear2Pear build on every device (`npm run package`, then copy
+  `out/Pear2Pear-<platform>-<arch>/`). Builds aren't signed yet: on another Mac, clear the
+  download quarantine first (`xattr -dr com.apple.quarantine Pear2Pear.app`); on
+  Windows, choose More info → Run anyway. Write down the version (macOS: Pear2Pear → About Pear2Pear).
+- Test files: one small text file, one file over 1 GB, and one file with spaces and
+  non-ASCII characters in its name (for example `Café notes.md`). To make a large
+  file:
+
+  ```sh
+  head -c 1073741824 /dev/urandom > big.bin     # macOS / Linux
+  shasum -a 256 big.bin                          # note the hash
+  ```
+
+Use a separate storage folder for a clean run, so your normal library isn't touched:
+
+```sh
+open -n Pear2Pear.app --args --storage ~/p2p-test     # macOS
+./Pear2Pear --storage ~/p2p-test                      # Linux
+Pear2Pear.exe --storage %USERPROFILE%\p2p-test        # Windows
+```
+
+### Stage 1: publish (device A)
+
+| #   | Do                                                                            | You should see                                                              |
+| --- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| 1.1 | Launch the app with an empty storage folder                                   | Welcome screen; "Sharing service: Connected" at the bottom                  |
+| 1.2 | Create channel → title "Field test", pick an icon → Create channel            | "Your channel is ready" with the 64-character key                           |
+| 1.3 | Copy channel key, send it to B and C (chat, email)                            | "Copied" on the button                                                      |
+| 1.4 | Open channel → Publish files → in the system picker select all three files    | "Adding 3 files…" toast; the rows appear with their sizes, "On this device" |
+| 1.5 | Make a file unreadable (`chmod 000 locked.txt`), then publish it with another | "Couldn't publish 1 file" with Try again; the others are unaffected         |
+
+### Stage 2: subscribe on the same network (device B)
+
+| #   | Do                                                      | You should see                                                                                                                                                                                                        |
+| --- | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2.1 | Join channel → Paste → Join channel                     | "Looking for the channel", then "You're subscribed" with the title, icon and "1 peer"                                                                                                                                 |
+| 2.2 | View channel                                            | Status _Syncing_ with a progress panel (percent, MB of total, speed, time left) and a meter on the downloading file; then _Ready_, the panel goes away and all files are "On this device". A shows "1 peer connected" |
+| 2.3 | Save a copy… on the large file, keep the suggested name | Save panel opens in Downloads; "Copy saved"; `shasum -a 256` matches the hash from A                                                                                                                                  |
+| 2.4 | On A, publish one more file                             | B downloads it on its own within seconds                                                                                                                                                                              |
+
+### Stage 3: interruptions (A and B)
+
+| #   | Do                                                                                                       | You should see                                                                                                    |
+| --- | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| 3.1 | On A, publish another large file. When B shows _Syncing_, force-quit B (Activity Monitor / Task Manager) | —                                                                                                                 |
+| 3.2 | Relaunch B                                                                                               | The channel is still there and the download continues instead of starting over                                    |
+| 3.3 | While B is syncing, turn off A's Wi-Fi for 30 s                                                          | B shows _Waiting_, "No peers connected" and "Paused until a peer is reachable"; the percentage stays where it was |
+| 3.4 | Turn A's Wi-Fi back on                                                                                   | Within about a minute B reconnects and finishes on its own, with no restart                                       |
+
+### Stage 4: across networks and with the publisher gone (B, C)
+
+| #   | Do                                                        | You should see                                                                         |
+| --- | --------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| 4.1 | Move B to the second network (hotspot). Quit A completely | B: _Ready_, "No peers connected", files still "On this device"                         |
+| 4.2 | On C (any network), join with the same key                | C finds B, gets the title, icon and every file. Nobody needs A                         |
+| 4.3 | Compare hashes on C                                       | Same SHA-256 as on A                                                                   |
+| 4.4 | Note how long 4.2 took and both network types             | Write it in the results log; symmetric NAT on both sides can block a direct connection |
+
+### Stage 5: offline access and persistence (B)
+
+| #   | Do                                                | You should see                                             |
+| --- | ------------------------------------------------- | ---------------------------------------------------------- |
+| 5.1 | Turn off all networking on B, quit and relaunch B | Library lists the channel; _Ready_; "No peers connected"   |
+| 5.2 | Save a copy… of each file                         | Every save succeeds and hashes match                       |
+| 5.3 | Turn networking back on                           | B reconnects to whoever is online and re-seeds the channel |
+
+### If something fails
+
+Write down the stage, the platforms, both network types and what the app showed. In
+dev builds (`npm start`) the worker's errors print in the terminal. A channel stuck on
+_Waiting_ means no peer was reachable: try a network without client isolation, which
+some guest and campus Wi-Fi networks use.
+
+## OTA update test
+
+This test publishes a build to a **throwaway** link. It never touches the release
+line in `package.json#upgrade` or `pear.json`. It still runs `pear stage` and
+`pear seed`, so per AGENTS.md a maintainer must ask for it explicitly. Run it from a
+folder outside the repository, so the deployment folder isn't packaged into the app.
+
+Run `pear touch` and keep the link it prints as `L`:
+
+```sh
+pear touch
+L=pear://<the link it printed>
+```
+
+1. **Build the old version.** From the repo, with `version` at, say, `1.0.0`:
+
+   ```sh
+   UPGRADE_KEY=$L npm run package
+   ditto out/Pear2Pear-darwin-arm64/Pear2Pear.app ~/ota/v1/Pear2Pear.app
+   ```
+
+2. **Build the new version.** Set `version` to `1.0.1` in `package.json`, run the
+   same `npm run package`, then copy the result to `~/ota/v2/`. Put `version` back
+   afterwards; it is not part of the test.
+
+3. **Build the deployment folder** from the new app's `package.json`:
+
+   ```sh
+   cp ~/ota/v2/Pear2Pear.app/Contents/Resources/app/package.json ~/ota/pkg/
+   pear build --package ~/ota/pkg/package.json \
+     --darwin-arm64-app ~/ota/v2/Pear2Pear.app --target ~/ota/deploy
+   ```
+
+4. **Stage and seed** (leave the seeder running):
+
+   ```sh
+   pear stage $L ~/ota/deploy
+   pear seed --no-tty --json $L
+   ```
+
+   Check the seeder's `stats` line: `semver` is `1.0.1`. If it says
+   `firewalled: true`, devices on other networks may not reach it. Seed from a host
+   with a public address for cross-network tests.
+
+5. **Update.** Launch `~/ota/v1/Pear2Pear.app` (optionally on another device). It
+   checks for updates at launch. The seeder's `upload.totalBytes` grows, then the app
+   shows "An update is available". Click Apply update.
+
+6. **Check.** The app relaunches by itself, the banner is gone, and
+
+   ```sh
+   defaults read ~/ota/v1/Pear2Pear.app/Contents/Info.plist CFBundleShortVersionString
+   ```
+
+   prints `1.0.1`.
+
+7. **Optional: update while running.** Leave the app open, stage `1.0.2` the same
+   way. Within 60 s of launch the check is immediate; later, the updater waits a
+   random delay of up to an hour (`update-scheduled` on the pipe).
+
+Stop the seeder with Ctrl+C when you're done. Snap and Flatpak installs can't apply
+OTA updates; they update through their stores.
+
+## Results log
+
+Add a row per run. Note the build, the platforms, the network types and anything
+unexpected.
+
+| Date       | Build                                            | Setup                                                                       | Result                                                                                                                                                                                                                                                                          |
+| ---------- | ------------------------------------------------ | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-18 | 1.0.0, packaged, macOS arm64                     | `npm run e2e`, 1 GiB, local test network                                    | All 5 pass. Publish 1 GiB in 2.8 s, peak RSS 210 MiB; subscriber resumed from 31% after SIGKILL; re-seed 1 GiB at 36 MiB/s, peak RSS 241 MiB                                                                                                                                    |
+| 2026-12-18 | 1.0.0, packaged, macOS arm64                     | One Mac: app + scripted peer on the public DHT                              | Native picker published 2 files (315 MB); peer got them in 11.3 s; Save panel copy hash matched; with the app quit, a fresh app subscribed from the peer; after a relaunch with no peers the channel listed 2 of 2 files, _Ready_                                               |
+| 2026-12-18 | 1.0.0 → 1.0.1, packaged, macOS arm64             | One Mac, throwaway link, `pear seed` on the same Mac                        | Update found at launch, 366 MB downloaded, banner shown, Apply swapped the bundle and relaunched as 1.0.1. Seeder reported `firewalled: true`                                                                                                                                   |
+| 2026-12-18 | 1.0.0 + download progress, packaged, macOS arm64 | `npm run e2e` 1 GiB; app + scripted publisher on the public DHT, 2 GiB file | Progress within 0.00% of stored blocks over 78 samples, never backwards, resumed at 31% after SIGKILL, exact size at the end; shown speed 37.4 vs measured 37.2 MiB/s. In the app: 302 MB → 784 MB in about 10 s with 49–50 MB/s shown, "less than a minute left", then _Ready_ |
+| —          | —                                                | Cross-device stages 1–5                                                     | Not run yet                                                                                                                                                                                                                                                                     |
