@@ -25,8 +25,22 @@ function getWindowsKitVersion() {
   }
 }
 
+// What the packaged app loads at runtime; everything else (tests, docs, the CLI,
+// brand masters, installer assets, configs) stays out of the bundle. Paths are
+// relative to the project root. Makers read their assets from the project, not the
+// bundle. Dev dependencies are pruned by Forge itself.
+const RUNTIME = ['/package.json', '/electron', '/renderer', '/workers', '/lib', '/node_modules']
+const RUNTIME_FILES = ['/build/icon.png'] // the Linux window icon (electron/main.js)
+
+function bundled(file) {
+  if (file === '') return true
+  if (RUNTIME.some((p) => file === p || file.startsWith(p + '/'))) return true
+  return RUNTIME_FILES.some((p) => file === p || p.startsWith(file + '/'))
+}
+
 let packagerConfig = {
   icon: 'build/icon',
+  ignore: (file) => !bundled(file),
   protocols: [{ name: appName, schemes: [pkg.name] }],
   derefSymlinks: true,
   extendInfo: {

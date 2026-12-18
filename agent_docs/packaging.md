@@ -6,6 +6,12 @@
 
 - **asar must stay off**: workers are spawned by an external Bare binary from real
   file paths; asar breaks every spawn.
+- `packagerConfig.ignore` is an **allowlist** (`RUNTIME` in `forge.config.js`): only
+  `package.json`, `electron/`, `renderer/`, `workers/`, `lib/`, `node_modules/` and
+  `build/icon.png` are bundled. A new runtime file or folder outside these (a
+  worker dependency in a new top-level folder, an asset read via `__dirname`) must
+  be added there, or the packaged app fails while `npm start` works. Check with
+  `npm run package` and the packaged boot.
 - The `readPackageJson` hook validates the upgrade key and runs for `start` too
   (hence fresh-clone failures); `UPGRADE_KEY` overrides the field at package time.
 - `preMake` rewrites the `AppxManifest.xml` Version **in place** (dirties git;
