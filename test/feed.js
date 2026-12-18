@@ -95,6 +95,18 @@ async function main() {
   const other = await teacher.feed.create('Odd icon', 'not-an-icon')
   const odd = (await teacher.feed.list()).find((c) => c.key === other)
   assert(odd.icon === 'default', 'unknown icon keys fall back to default')
+  await student.feed.subscribe(other)
+  await waitForChannel(
+    student.feed,
+    other,
+    (c) => c.title === 'Odd icon' && c.complete && c.sync === 'ready',
+    'an empty channel is complete after its metadata arrives'
+  )
+  const unseen = '00'.repeat(32)
+  await student.feed.subscribe(unseen)
+  const unknown = (await student.feed.list()).find((c) => c.key === unseen)
+  assert(!unknown.title && !unknown.complete, 'a key without metadata is not complete')
+  await student.feed.leave(unseen)
 
   let tooLong = null
   await teacher.feed.create('x'.repeat(61)).catch((err) => (tooLong = err))
@@ -130,6 +142,11 @@ async function main() {
   assert(
     restored && restored.title === 'Workshop 1' && restored.complete,
     'library and files survive a restart'
+  )
+  const emptyRestored = (await student.feed.list()).find((c) => c.key === other)
+  assert(
+    emptyRestored && emptyRestored.complete && emptyRestored.sync === 'ready',
+    'an empty channel stays complete after an offline restart'
   )
   assert(
     restored.bytes.local === restored.bytes.total && restored.rate === 0,
@@ -185,6 +202,14 @@ function pipe(source, destination) {
 async function waitFor(feed, predicate, what) {
   while (true) {
     const [state] = await feed.list()
+    if (state && predicate(state)) return assert(true, what)
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  }
+}
+
+async function waitForChannel(feed, key, predicate, what) {
+  while (true) {
+    const state = (await feed.list()).find((c) => c.key === key)
     if (state && predicate(state)) return assert(true, what)
     await new Promise((resolve) => setTimeout(resolve, 100))
   }

@@ -144,6 +144,24 @@ async function main() {
   )
   assert(JSON.parse((await sub('list', '--json')).stdout).length === 0, 'the library is empty')
 
+  // 6. A genuinely empty channel finishes join and sync, even after going offline.
+  const emptyKey = (await pub('create', 'Empty workshop')).stdout.trim()
+  const emptySeeder = start(['seed', '-s', path.join(ROOT, 'pub'), ...net])
+  await emptySeeder.waitFor('Seeding 2 channels')
+  const emptyJoin = await sub('join', emptyKey)
+  assert(
+    emptyJoin.code === 0 && emptyJoin.stdout.includes('Empty workshop: ready, 0 files'),
+    'join exits after synchronizing an empty channel'
+  )
+  const emptySync = await sub('sync')
+  assert(emptySync.code === 0, 'sync exits with an empty subscribed channel')
+  await emptySeeder.stop()
+  const emptyOffline = JSON.parse((await sub('show', emptyKey, '--json')).stdout)
+  assert(
+    emptyOffline.complete && emptyOffline.sync === 'ready' && emptyOffline.files.length === 0,
+    'an empty channel remains complete while offline'
+  )
+
   clearTimeout(timer)
   await testnet.destroy()
   fs.rmSync(ROOT, { recursive: true, force: true })
