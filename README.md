@@ -48,7 +48,9 @@ npm run cli -- show <key>                # files, availability and readiness
 npm run cli -- leave <key> --yes         # delete the channel from this device
 ```
 
-Every command takes `--storage <dir>`; one process at a time per folder.
+Every command takes `--storage <dir>`; one process at a time per folder. The full
+guide is [docs/cli.md](docs/cli.md). `npm run pack:cli` builds the CLI as its own
+npm package in `out/cli/` (not published yet).
 
 > Pear2Pear is built on Holepunch's
 > [hello-pear-electron](https://github.com/holepunchto/hello-pear-electron) template.

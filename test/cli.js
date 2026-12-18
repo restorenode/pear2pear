@@ -9,7 +9,8 @@
 //   4. A second process on a storage in use is refused with a clear message.
 //   5. `leave` without --yes deletes nothing; with --yes it deletes the channel.
 //
-// Run: npm test (Node orchestrates, the CLI runs in Bare)
+// Run: npm test (Node orchestrates, the CLI runs in Bare). With PEAR2PEAR_CLI set to an
+// installed `pear2pear` command, that command is tested instead (npm run pack:cli).
 
 const { spawn } = require('child_process')
 const crypto = require('crypto')
@@ -19,6 +20,9 @@ const path = require('path')
 const createTestnet = require('hyperdht/testnet')
 
 const CLI = path.join(__dirname, '..', 'bin', 'pear2pear.js')
+const INSTALLED = process.env.PEAR2PEAR_CLI
+const run = (args, options) =>
+  INSTALLED ? spawn(INSTALLED, args, options) : spawn('bare', [CLI, ...args], options)
 const ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 'pear2pear-cli-'))
 const timer = setTimeout(() => fail('timed out'), 120_000)
 
@@ -149,7 +153,7 @@ async function main() {
 // Runs one CLI command to completion.
 function cli(args) {
   return new Promise((resolve) => {
-    const child = spawn('bare', [CLI, ...args], { stdio: ['ignore', 'pipe', 'pipe'] })
+    const child = run(args, { stdio: ['ignore', 'pipe', 'pipe'] })
     let stdout = ''
     let stderr = ''
     child.stdout.on('data', (d) => (stdout += d))
@@ -161,7 +165,7 @@ function cli(args) {
 // A long-running CLI process (seed), in its own process group: `bare` on PATH can be a
 // Node wrapper, and the signal must reach the real Bare process.
 function start(args) {
-  const child = spawn('bare', [CLI, ...args], { stdio: ['ignore', 'pipe', 'pipe'], detached: true })
+  const child = run(args, { stdio: ['ignore', 'pipe', 'pipe'], detached: true })
   let output = ''
   child.stdout.on('data', (d) => (output += d))
   child.stderr.on('data', (d) => (output += d))

@@ -29,3 +29,5 @@ jobs:
       # which Windows doesn't have, so Windows is covered by the packaged builds only.
       - run: npm install --global bare
       - run: npm test
+      # The CLI as its own npm package, installed the way a user would, then tested.
+      - run: npm run pack:cli -- --test

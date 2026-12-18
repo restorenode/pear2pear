@@ -43,6 +43,7 @@ npm test                             # lib/ end to end (Bare, local testnet): fe
 npm run spike                        # Pear2Pear 3-peer replication check (Bare, local testnet; -- --public for real DHT)
 npm run test:hypercore -- <versions>  # progress + readiness tests against other Hypercore versions (before bumping the pin)
 npm run cli -- <command>             # the CLI (Bare); needs `bare` on PATH
+npm run pack:cli                     # the CLI as its own npm package → out/cli/*.tgz (-- --test: install it and run test/cli.js); private, never publish without approval
 npm run e2e                          # reliability: 1 GiB streaming, kill/resume, reconnect, progress accuracy, offline (Node runs Bare peers)
 ```
 

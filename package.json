@@ -31,7 +31,8 @@
     "test": "bare test/feed.js && bare test/progress.js && bare test/readiness.js && bare test/leave.js && node test/cli.js",
     "e2e": "node test/e2e/run.js",
     "test:hypercore": "node test/hypercore-compat.js",
-    "cli": "bare bin/pear2pear.js"
+    "cli": "bare bin/pear2pear.js",
+    "pack:cli": "node scripts/pack-cli.js"
   },
   "dependencies": {
     "bare-fs": "^4.10.0",
