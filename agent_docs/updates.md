@@ -18,15 +18,16 @@ Timing:
 
 Apply:
 
-- Works: macOS `.app` and Linux AppImage (`fsx.swap`), Windows MSIX (`addPackage`)
-  or `.exe` (rename dance). **Impossible on snap/flatpak** (swap target is the
-  read-only install mount) — those update via their stores; an attempted apply
-  throws in the worker and the renderer hangs.
-- One-shot latch: `applied = true` is set **before** the swap → a failed apply
-  can't be retried in-process; the worker handler has no try/catch and the main
-  promise no reject/timeout → every failure mode is a silent hang. Real update UX
-  needs a try/catch + failure reply in the worker.
-- Dev (`--updates`): download path only — apply would target a file named `'null'`.
+- Pear OTA is offered for packaged macOS `.app` (outside the Mac App Store),
+  Windows MSIX and Linux AppImage. `electron/updates.js` disables it for Mac App
+  Store, Windows `.exe`, Snap, Flatpak and unpackaged runs. Snap and Flatpak update
+  through their stores; their read-only mounts cannot be swapped by the updater.
+- The updater has a one-shot apply latch. The worker catches apply failures and
+  sends `pear:updateFailed`; main rejects the renderer promise on that reply or
+  when the worker pipe closes. A worker that stays alive without replying still
+  has no timeout.
+- Development runs do not apply or download OTA updates (`shouldUpdate()` requires
+  `app.isPackaged`), including when `--updates` is passed.
 
 Seeding / replication:
 

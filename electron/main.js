@@ -1,8 +1,10 @@
 const { app, BrowserWindow, ipcMain, dialog, clipboard, nativeTheme } = require('electron')
 const os = require('os')
 const path = require('path')
+const fs = require('fs')
 const PearRuntime = require('pear-runtime')
 const FramedStream = require('framed-stream')
+const canApplyPearUpdate = require('./updates')
 
 const { isMac, isLinux, isWindows } = require('which-runtime')
 const { command, flag, arg } = require('paparam')
@@ -50,25 +52,16 @@ function sendToAll(name, data) {
 }
 
 function shouldUpdate() {
-  if (!updates) return false
-
-  if (isWindows) {
-    const isMsix = process.windowsStore ?? false
-    if (isMsix) {
-      return app.isPackaged
-    }
-    return false
-  }
-
-  if (isMac) {
-    if (process.mas) {
-      return false
-    }
-    return app.isPackaged
-  }
-
-  // TODO: Linux Snap and Flatpak should not update.
-  return app.isPackaged
+  return canApplyPearUpdate({
+    updates,
+    packaged: app.isPackaged,
+    platform: process.platform,
+    windowsStore: process.windowsStore,
+    mas: process.mas,
+    appImage: process.env.APPIMAGE,
+    snap: process.env.SNAP || process.env.SNAP_USER_COMMON,
+    flatpak: process.env.FLATPAK_ID || fs.existsSync('/.flatpak-info')
+  })
 }
 
 function getWorker(specifier) {

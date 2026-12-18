@@ -33,7 +33,7 @@ npm only — pnpm breaks `forge.config.js` (undeclared hoisted `pear-link`).
 
 ```sh
 npm start                            # dev, updates OFF
-npm start -- --updates               # dev + update download (apply can't work in dev)
+npm start -- --updates               # dev with the flag accepted; OTA needs a packaged app
 npm start -- --storage <dir>         # second instance / custom storage
 npm run lint                         # prettier --check . && lunte  (CI runs this and npm test)
 npm run format                       # prettier --write . && lunte --fix
@@ -47,14 +47,11 @@ npm run pack:cli                     # the CLI as its own npm package → out/cl
 npm run e2e                          # reliability: 1 GiB streaming, kill/resume, reconnect, progress accuracy, offline (Node runs Bare peers)
 ```
 
-`start`/`package`/`make` all fail at the forge gate until `package.json#upgrade`
-holds a real key (`pear touch`) or `UPGRADE_KEY` is set — the committed value is a
-placeholder. `UPGRADE_KEY` only helps the gate and _packaged_ builds (the hook
-rewrites the packaged `package.json`); in dev the running app reads the committed
-file, so with the placeholder on disk `npm start` opens the window but the worker
-dies on the invalid link at boot (`--no-updates` doesn't prevent this — the
-updater parses the link in its constructor). A working dev run needs a
-well-formed key committed.
+`start`/`package`/`make` validate `package.json#upgrade` at the Forge gate. The
+committed development link is syntactically valid, but is not the production
+release line. `UPGRADE_KEY` overrides the link for packaged builds; a development
+run reads the committed package file. OTA is enabled only for supported packaged
+installations (see `agent_docs/updates.md`).
 
 ## Contracts: editing one side breaks the other, often silently
 
