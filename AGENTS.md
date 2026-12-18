@@ -16,7 +16,8 @@ topic as client + server, so subscribers re-seed) and `lib/feed.js` (library of
 followed channels, persisted in a local Hypercore; auto-sync for subscribers), plus `lib/progress.js`
 (download progress from stored blocks and the blob core's `download` events) and
 `lib/readiness.js` (opt-in subscriber readiness: signed messages over a Hypercore
-extension). All are runtime-agnostic with no builtins, shared by the worker and a future CLI. The
+extension). All are runtime-agnostic with no builtins, shared by the worker and the CLI
+(`bin/pear2pear.js`, Bare, own storage; its flags are its own, not the Electron app's). The
 worker uses the updater's corestore and swarm for channels, and does all disk I/O
 (`bare-fs`). The renderer is plain ES modules with no build step (`renderer/app.js`,
 `renderer/lib/`, `renderer/styles/tokens.css` = the design tokens, bundled OFL fonts
@@ -35,9 +36,10 @@ npm run lint                         # prettier --check . && lunte  (= CI)
 npm run format                       # prettier --write . && lunte --fix
 npm run package                      # → out/Pear2Pear-<platform>-<arch>/
 npm run make                         # → installers in out/make/
-npm test                             # lib/feed.js end to end (Bare, local testnet) + lib/progress.js + lib/readiness.js
+npm test                             # lib/ end to end (Bare, local testnet): feed, progress, readiness, leave; then the CLI (Node drives bare)
 npm run spike                        # Pear2Pear 3-peer replication check (Bare, local testnet; -- --public for real DHT)
 npm run test:hypercore -- <versions>  # progress + readiness tests against other Hypercore versions (before bumping the pin)
+npm run cli -- <command>             # the CLI (Bare); needs `bare` on PATH
 npm run e2e                          # reliability: 1 GiB streaming, kill/resume, reconnect, progress accuracy, offline (Node runs Bare peers)
 ```
 

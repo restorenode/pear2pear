@@ -21,13 +21,33 @@ from what Pear2Pear can confirm on their device over the connection.
 ```sh
 npm install
 npm start          # run the app (add -- --storage <dir> for a second instance)
-npm test           # backend end to end on a local test network
+npm test           # backend and CLI end to end on a local test network
+npm run cli -- -h  # the command line (Bare): same backend, no app needed
 npm run spike      # three-peer replication check
 npm run e2e        # reliability: large files, crashes, reconnection, offline access
 ```
 
 To test across devices and networks, or to try an over-the-air update, follow
 [docs/testing.md](docs/testing.md).
+
+### Command line
+
+`bin/pear2pear.js` runs the app's backend (`lib/`) in [Bare](https://github.com/holepunchto/bare)
+without Electron, for servers and scripts. It keeps its own storage, so it can run
+next to the app. To use it, install Bare (`npm i -g bare`), then:
+
+```sh
+npm run cli -- create "Field recordings" --description "Raw audio, weekly."
+npm run cli -- publish <key> ~/Audio/*.wav
+npm run cli -- seed                      # stay online and serve (Ctrl-C to stop)
+
+npm run cli -- join <key>                # on another machine: download everything
+npm run cli -- share <key> --name Robin  # opt in to readiness reporting
+npm run cli -- show <key>                # files, availability and readiness
+npm run cli -- leave <key> --yes         # delete the channel from this device
+```
+
+Every command takes `--storage <dir>`; one process at a time per folder.
 
 > Pear2Pear is built on Holepunch's
 > [hello-pear-electron](https://github.com/holepunchto/hello-pear-electron) template.

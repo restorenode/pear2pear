@@ -8,6 +8,9 @@
   "author": "",
   "type": "commonjs",
   "main": "electron/main.js",
+  "bin": {
+    "pear2pear": "bin/pear2pear.js"
+  },
   "private": true,
   "scripts": {
     "inline-worker": "inline-worker-module hello-pear-worker",
@@ -25,9 +28,10 @@
     "install:electron": "node node_modules/electron/install.js",
     "install:macos-alias": "cd node_modules/macos-alias && node-gyp rebuild",
     "install:fs-xattr": "cd node_modules/fs-xattr && node-gyp rebuild",
-    "test": "bare test/feed.js && bare test/progress.js && bare test/readiness.js && bare test/leave.js",
+    "test": "bare test/feed.js && bare test/progress.js && bare test/readiness.js && bare test/leave.js && node test/cli.js",
     "e2e": "node test/e2e/run.js",
-    "test:hypercore": "node test/hypercore-compat.js"
+    "test:hypercore": "node test/hypercore-compat.js",
+    "cli": "bare bin/pear2pear.js"
   },
   "dependencies": {
     "bare-fs": "^4.10.0",
