@@ -123,9 +123,8 @@ rare.
 - ⚠️ **Ask first:** `pear.json`, `AppxManifest.xml` identity/publisher, new deps,
   electron bumps
 - 🚫 **Never:** deployment and publishing (`pear stage`,
-  `pear provision`, `pear multisig`, `pear seed`, pushing `v*` tags — that
-  triggers npm publish), unless the user explicitly asked for exactly that in
-  this session
+  `pear provision`, `pear multisig`, `pear seed`, pushing `v*` tags), unless the
+  user explicitly asked for exactly that in this session
 - 🚫 **Never:** enable asar (breaks worker spawning); add CLI flags/launch surfaces
   without declaring them to paparam in `electron/main.js` (unknown argv crashes the
   packaged app); commit secrets

@@ -11,8 +11,8 @@
   groups) — no app build. `build-release.yml`: manual dispatch, five per-platform jobs gated on the GitHub `release` environment
   (signing secrets live there); covers only "make distributables" — `pear build`
   and staging stay manual.
-- `publish.yml` npm-publishes on any `v*` tag (what `npm version` creates) — don't
-  tag unless releasing.
+- No workflow publishes to npm. The inherited `publish.yml` was removed; `v*`
+  tags remain reserved for an explicitly approved release.
 - Rebrand trap: CI lowercases `productName` with `tr` only, but the snap/flatpak
   makers also replace non-`[a-z0-9-]` chars — a `productName` with spaces or
   punctuation breaks the Linux jobs' artifact lookup.
