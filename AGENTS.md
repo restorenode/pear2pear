@@ -63,15 +63,18 @@ well-formed key committed.
   `transfer()`/`availability()` in the renderer, which treats them as optional.
   Blocks are measured; partial-file bytes are estimates and must be shown as such.
   Readiness: `share` (subscribers) and `readiness` (publishers) per channel and the
-  `setSharing` command ↔ `readinessPanel()`/`readinessTable()` in the renderer
+  `setSharing` command ↔ `readinessPanel()`/`readinessTable()` in the renderer;
+  `describe` and `leave` (`{withdrawn, freed}`) ↔ `openDescribe()`/`leaveRun()`
 - Readiness wire format (`lib/readiness.js`): the Hypercore extension name
   `pear2pear/readiness`, message `v: 1` and the signed proof namespaces are shared by
   every installed version, so changing them cuts old and new peers off from each
   other. The renderer must keep "reported" and "confirmed" apart and list only
   subscribers who share
-- Library records (`add`, `share`, `withdrawn`) in the local `pear2pear/library` core
-  and report records in `pear2pear/readiness`: stored on users' disks, so new code must
-  keep reading old records
+- Library records (`add`, `remove`, `purged`, `share`, `withdrawn`) in the local
+  `pear2pear/library` core and report records (`report`, `withdrawn`, `cleared`) in
+  `pear2pear/readiness`: stored on users' disks, so new code must keep reading old
+  records. `remove` is written before a channel's storage is purged and `purged` after,
+  so an interrupted leave is finished at the next start
 - Channel manifest `/channel.json` (`{title, icon, createdAt, description?}`): written
   by the publisher, replicated to every subscriber, read by every installed version.
   `updateManifest()` keeps fields it doesn't know, and readers must clean what they

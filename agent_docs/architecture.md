@@ -73,6 +73,17 @@ The code is small — read it for the wiring; below are only the non-obvious fac
     once when the subscriber disconnects. Withdrawals are appended too, and a
     subscriber that stops sharing while the publisher is away delivers the withdrawal
     on the next connection (library record `withdrawn`).
+- Hyperdrive closes the Corestore it is given. `openChannel()` therefore passes
+  `store.session()`, never the root store, or closing (or leaving) one channel would
+  close the store every other channel and the updater share. `createChannel()` uses
+  `store.namespace()`, which is already a session.
+- Leaving (`Feed#leave`) leaves the swarm topic, closes the drive and calls
+  `store.purge([metadata, blobs])` (public Corestore API since 7.16). Purge skips cores
+  that still have a session, so the feed retries with `force: true`. Hypercore 11
+  stores cores in RocksDB, so disk space comes back as the database compacts, not
+  necessarily at once. A publisher's leave deletes its signing key, so the channel can
+  never be written again; the dialog says so and shows whether readiness confirmed a
+  subscriber with every file.
 - The window draws its own 48 px top bar: macOS `hiddenInset` (traffic lights inset
   at 18,16), Windows `titleBarOverlay` (colors follow `nativeTheme`), Linux keeps the
   native frame. `renderer/index.html` sets a CSP allowing only local scripts, styles

@@ -10,7 +10,8 @@ automatically, and every subscriber shares what it has, so content keeps spreadi
 even after the publisher goes offline. No servers.
 
 Each channel has a title, an icon and an optional description that the publisher can
-edit later.
+edit later. Leaving a channel deletes its files from the device; the library shows
+how much space channels use.
 
 Subscribers can choose to share their readiness with the publisher, per channel and
 off by default. The publisher then sees who has everything, who is still syncing and

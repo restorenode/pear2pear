@@ -101,6 +101,16 @@ textarea {
   background: var(--sunk);
 }
 
+.btn.danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--surface);
+}
+
+.btn.danger:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
 .btn.primary {
   background: var(--pear);
   border-color: var(--pear);
@@ -553,6 +563,22 @@ h1 {
   gap: 16px;
   flex-wrap: wrap;
   flex-shrink: 0;
+}
+
+.head-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.callout.warn {
+  background: var(--warnbg);
+  color: var(--warn);
+}
+
+.page-head .storage {
+  margin: 0;
 }
 
 .channel-head .titles {
