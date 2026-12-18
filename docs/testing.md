@@ -5,6 +5,7 @@ run across devices and networks, plus an over-the-air (OTA) update test. Follow 
 steps in order; each one says what you should see.
 
 - [Automated checks](#automated-checks)
+- [Platform evidence](#platform-evidence)
 - [Cross-device test](#cross-device-test)
 - [OTA update test](#ota-update-test)
 - [Results log](#results-log)
@@ -13,12 +14,12 @@ steps in order; each one says what you should see.
 
 Run these on every change. They need `bare` on your PATH (`npm i -g bare`).
 
-| Command         | What it proves                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Time     |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| `npm run lint`  | Formatting and lint rules (the same check as CI)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | seconds  |
-| `npm test`      | The backend (`lib/feed.js`): create, publish, subscribe, auto-download, restart, re-seed, icons, descriptions, sync states. Progress (`lib/progress.js`): exact block counts on partial downloads, speed. Readiness (`lib/readiness.js`): consent, publisher-only delivery, confirmed vs reported, offline reports, withdrawal, forged and replayed proofs. Leaving (`test/leave.js`): storage deleted, other channels untouched, rejoin, interrupted removal finished on restart, publisher delete keeps subscriber copies. CLI (`test/cli.js`): every command as its own process, flags, locked storage, leave safety | ~45 s    |
-| `npm run spike` | Three peers: a second subscriber gets the file from the first after the publisher leaves                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | ~10 s    |
-| `npm run e2e`   | Reliability across real processes, see below                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | ~1–2 min |
+| Command         | What it proves                                                                                                                                                                                            | Time     |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| `npm run lint`  | Formatting and lint rules (the same check as CI)                                                                                                                                                          | seconds  |
+| `npm test`      | Backend create, publish, subscribe, empty channels, restart and re-seeding; progress; readiness consent and proofs; leaving and storage recovery; CLI commands; Pear OTA eligibility by installation type | ~45 s    |
+| `npm run spike` | Three peers: a second subscriber gets the file from the first after the publisher leaves                                                                                                                  | ~10 s    |
+| `npm run e2e`   | Reliability across real processes, see below                                                                                                                                                              | ~1–2 min |
 
 `npm run e2e` runs each peer in its own Bare process on a local test network and kills
 them with `SIGKILL`, like a crash or power loss. It uses a 1 GiB file by default
@@ -49,6 +50,23 @@ bare test/e2e/peer.js publish /tmp/p2p-pub public ./some-file.bin  # publish a f
 
 Each prints one JSON line per event (`progress`, `peers`, `sync`).
 
+## Platform evidence
+
+Build configuration is broader than completed platform testing. Keep these apart
+when describing compatibility:
+
+| Target                                 | Evidence recorded in this repo                                                                                                                    | Still needed                                                              |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| macOS arm64                            | Local Bare testnet, packaged app with a public-DHT scripted peer, and a throwaway packaged OTA update on one Mac; current package build completed | Clean-machine signed install, cross-device networks, production Pear link |
+| macOS x64                              | Build target configured                                                                                                                           | Packaged boot, signed install, P2P and OTA on target hardware             |
+| Windows x64/arm64 MSIX                 | Build workflow configured                                                                                                                         | Signed MSIX on clean devices, P2P, link handling and OTA                  |
+| Linux x64/arm64 AppImage               | Build workflow configured                                                                                                                         | AppImage launch, cross-network P2P and OTA                                |
+| Linux Snap/Flatpak and macOS App Store | Build configuration exists; Pear OTA is disabled by policy                                                                                        | Store installation, permissions, P2P and store-driven updates             |
+
+`npm test`, `npm run spike` and `npm run e2e` use a local DHT. A public-DHT
+test on one Mac does not prove reachability between different devices or NATs.
+The manual stages below remain a procedure, not a recorded pass.
+
 ## Cross-device test
 
 ### What you need
@@ -58,9 +76,11 @@ Each prints one JSON line per event (`progress`, `peers`, `sync`).
 - **Two networks:** for example home Wi-Fi and a phone hotspot. Stage 4 needs B and
   C on different networks from A.
 - The same Pear2Pear build on every device (`npm run package`, then copy
-  `out/Pear2Pear-<platform>-<arch>/`). Builds aren't signed yet: on another Mac, clear the
-  download quarantine first (`xattr -dr com.apple.quarantine Pear2Pear.app`); on
-  Windows, choose More info → Run anyway. Write down the version (macOS: Pear2Pear → About Pear2Pear).
+  `out/Pear2Pear-<platform>-<arch>/`). Unsigned local builds may be blocked on
+  another Mac; a signed and notarized build is needed for a clean-machine test.
+  Windows MSIX requires a certificate the test machine trusts; the SmartScreen
+  "More info" prompt does not make an unsigned MSIX installable. Write down the
+  version (macOS: Pear2Pear → About Pear2Pear).
 - Test files: one small text file, one file over 1 GB, and one file with spaces and
   non-ASCII characters in its name (for example `Café notes.md`). To make a large
   file:
@@ -221,8 +241,10 @@ unexpected.
 
 | Date       | Build                                            | Setup                                                                       | Result                                                                                                                                                                                                                                                                          |
 | ---------- | ------------------------------------------------ | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-12-18 | 1.0.0, packaged, macOS arm64                     | `npm run e2e`, 1 GiB, local test network                                    | All 5 pass. Publish 1 GiB in 2.8 s, peak RSS 210 MiB; subscriber resumed from 31% after SIGKILL; re-seed 1 GiB at 36 MiB/s, peak RSS 241 MiB                                                                                                                                    |
+| 2026-12-18 | 1.0.0, macOS arm64 Bare peers                    | `npm run e2e`, 1 GiB, local test network                                    | All 6 checks pass. Publish 1 GiB in 2.8 s, peak RSS 210 MiB; subscriber resumed from 31% after SIGKILL; re-seed 1 GiB at 36 MiB/s, peak RSS 241 MiB                                                                                                                             |
 | 2026-12-18 | 1.0.0, packaged, macOS arm64                     | One Mac: app + scripted peer on the public DHT                              | Native picker published 2 files (315 MB); peer got them in 11.3 s; Save panel copy hash matched; with the app quit, a fresh app subscribed from the peer; after a relaunch with no peers the channel listed 2 of 2 files, _Ready_                                               |
 | 2026-12-18 | 1.0.0 → 1.0.1, packaged, macOS arm64             | One Mac, throwaway link, `pear seed` on the same Mac                        | Update found at launch, 366 MB downloaded, banner shown, Apply swapped the bundle and relaunched as 1.0.1. Seeder reported `firewalled: true`                                                                                                                                   |
 | 2026-12-18 | 1.0.0 + download progress, packaged, macOS arm64 | `npm run e2e` 1 GiB; app + scripted publisher on the public DHT, 2 GiB file | Progress within 0.00% of stored blocks over 78 samples, never backwards, resumed at 31% after SIGKILL, exact size at the end; shown speed 37.4 vs measured 37.2 MiB/s. In the app: 302 MB → 784 MB in about 10 s with 49–50 MB/s shown, "less than a minute left", then _Ready_ |
+| 2026-12-18 | 1.0.0, macOS arm64 Bare peers                    | Independent audit run: `npm run e2e`, 1 GiB, local test network             | All 6 checks pass; publisher peak RSS 201 MiB, subscriber peak RSS 235 MiB; resumed at 31%; hashes matched offline and after re-seeding                                                                                                                                         |
+| 2026-12-18 | 1.0.0, macOS arm64 Bare peers                    | Post-fix regression: `npm run e2e`, 1 GiB, local test network               | All 6 checks pass; publisher peak RSS 226 MiB, subscriber peak RSS 240 MiB; resumed at 30%; offline and re-seeded hashes matched; progress max block gap 0.00%                                                                                                                  |
 | —          | —                                                | Cross-device stages 1–5                                                     | Not run yet                                                                                                                                                                                                                                                                     |

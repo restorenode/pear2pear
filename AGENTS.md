@@ -1,11 +1,11 @@
 # AGENTS.md
 
-Holepunch's template for Electron apps with **peer-to-peer OTA updates** (no update
-server). The demo UI is trivial on purpose: the plumbing is the product and forks build
-their app on top of it. This fork is **Pear2Pear** (P2P channel distribution): app code
-lives in `lib/` (shared backend), `workers/main.js` (glue) and `renderer/`. Stack: Electron ^45 (macOS 13+, 64-bit only) + Forge ^8.1 (CommonJS), `pear-runtime`
-(worker body in the `hello-pear-worker` package), prettier + lunte.
-[README](README.md) = the human deployment manual (stage → provision → multisig);
+Pear2Pear is based on Holepunch's Electron template with **peer-to-peer OTA updates**
+(no update server). This fork distributes P2P channels: app code lives in `lib/`
+(shared backend), `workers/main.js` (Bare worker) and `renderer/`. Stack: Electron
+^45 (macOS 13+, 64-bit only) + Forge ^8.1 (CommonJS), `pear-runtime` (the worker
+started from an in-project copy of `hello-pear-worker`), prettier + lunte.
+[README](README.md) = the Pear2Pear deployment manual (stage → provision → multisig);
 [docs/code-tour.md](docs/code-tour.md) = how the pieces fit, for human readers.
 
 Key fact: **the OTA updater does not run in Electron.** `electron/main.js` only
@@ -39,7 +39,7 @@ npm run lint                         # prettier --check . && lunte  (CI runs thi
 npm run format                       # prettier --write . && lunte --fix
 npm run package                      # → out/Pear2Pear-<platform>-<arch>/
 npm run make                         # → installers in out/make/
-npm test                             # lib/ end to end (Bare, local testnet): feed, progress, readiness, leave; then the CLI (Node drives bare)
+npm test                             # lib/ end to end (Bare, local testnet), CLI and OTA platform selection
 npm run spike                        # Pear2Pear 3-peer replication check (Bare, local testnet; -- --public for real DHT)
 npm run test:hypercore -- <versions>  # progress + readiness tests against other Hypercore versions (before bumping the pin)
 npm run cli -- <command>             # the CLI (Bare); needs `bare` on PATH

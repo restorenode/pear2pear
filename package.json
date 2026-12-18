@@ -70,7 +70,7 @@
     "prettier-config-holepunch": "^2.0.0"
   },
   "allowScripts": {
-    "electron@40.10.1": true,
+    "electron@45.8.2": true,
     "electron-winstaller": false
   },
   "imports": {

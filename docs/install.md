@@ -1,8 +1,9 @@
 # Installing Pear2Pear
 
-Pear2Pear is a desktop app for macOS, Windows and Linux. There is nothing to sign up
-for and no server to set up: the app connects directly to the other people in your
-channels.
+Pear2Pear targets macOS, Windows and Linux. There is no account or central file
+server. Peers use the DHT to find one another, and a peer holding the files must
+be reachable. See [platform evidence](testing.md#platform-evidence) for which
+installations have actually been verified.
 
 > **Not released yet.** No public builds exist yet. Until they do, build the app from
 > source (see the last section). The steps below describe the installers the
@@ -14,7 +15,8 @@ channels.
 - Windows 10 or later, 64-bit (x64 or Arm)
 - Linux, 64-bit (x64 or arm64)
 
-The app needs an internet connection to find peers. Some guest, hotel and campus
+The app needs an internet connection to find new peers. Files already downloaded
+remain available offline. Some guest, hotel and campus
 networks block direct connections between devices. If a channel stays on
 _Waiting for peers_, try another network.
 
@@ -41,9 +43,12 @@ Use whichever format suits your distribution:
 
 ## Updates
 
-Pear2Pear updates itself peer to peer. When a new version has downloaded, a banner
-says _An update is available_. Choose **Apply update** when you're ready: the app
-restarts into the new version. Nothing changes until you do.
+Packaged macOS `.app` outside the Mac App Store, Windows MSIX and Linux AppImage
+can receive Pear OTA updates. When a new version downloads, the app shows
+_An update is available_; **Apply update** replaces the app and restarts it.
+Mac App Store, Snap and Flatpak installations update through their stores. A
+plain Windows `.exe`, unpackaged Linux app and development run do not offer Pear
+OTA. The first production Pear release has not been staged yet.
 
 ## Getting started
 
@@ -56,6 +61,10 @@ restarts into the new version. Nothing changes until you do.
   Keep Pear2Pear open to help others download. Subscribers can still get files
   while the publisher is offline, as long as someone who has them is online.
 
+Anyone with a channel key can download and re-share its files. Files are not
+encrypted by Pear2Pear at rest or behind a channel password. Read the
+[access and privacy guide](security.md) before sharing sensitive material.
+
 ## Build from source
 
 You need [Node.js](https://nodejs.org) 22.13 or later and git.
@@ -63,7 +72,7 @@ You need [Node.js](https://nodejs.org) 22.13 or later and git.
 ```sh
 git clone https://github.com/restorenode/pear2pear
 cd pear2pear
-npm install
+npm run install:mac # macOS; use npm run install:all on Windows/Linux
 npm start
 ```
 

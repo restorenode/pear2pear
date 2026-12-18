@@ -8,9 +8,9 @@
 - `integrate.yml`: lint, plus `npm test` and `npm run pack:cli -- --test` (the CLI
   packed, installed into a temporary prefix and tested) on Ubuntu and macOS
   (installs `bare` globally; not on Windows, since `test/cli.js` signals process
-  groups) — no app build. `build-release.yml`: manual dispatch, five per-platform jobs gated on the GitHub `release` environment
-  (signing secrets live there); covers only "make distributables" — `pear build`
-  and staging stay manual.
+  groups) — no app build. `build-release.yml`: manual dispatch, six per-platform
+  jobs gated on the GitHub `release` environment (signing secrets live there);
+  covers only "make distributables" — `pear build` and staging stay manual.
 - No workflow publishes to npm. The inherited `publish.yml` was removed; `v*`
   tags remain reserved for an explicitly approved release.
 - Rebrand trap: CI lowercases `productName` with `tr` only, but the snap/flatpak

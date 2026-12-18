@@ -5,7 +5,7 @@
 > the code is the reference for everything else. Index: [AGENTS.md](../AGENTS.md).
 
 Renderer (sandboxed) ↔ `window.bridge` (Electron IPC) ↔ main (broker only) ↔ fd-3
-FramedStream pipe ↔ Bare worker (`hello-pear-worker`: swarm + corestore + updater).
+FramedStream pipe ↔ in-project Bare worker (based on `hello-pear-worker`: swarm + corestore + updater).
 The code is small — read it for the wiring; below are only the non-obvious facts.
 
 - The paparam parse at the top of `electron/main.js` throws on **any** unknown flag
@@ -34,9 +34,9 @@ The code is small — read it for the wiring; below are only the non-obvious fac
   Cross-package contract with `hello-pear-worker` — wrong-but-parseable orders fail
   silently. (Worker reads at offset +2 on desktop, 0 on mobile/BareKit; the package
   is shared with `pear-mobile` hosts.)
-- The worker is a module for cross-platform reuse (desktop + mobile). For a
-  single-platform project, copy `hello-pear-worker/index.js` into
-  `workers/main.js` and develop it in-project (per that package's README).
+- The worker began as a copy of `hello-pear-worker/index.js` and now lives in
+  `workers/main.js`. Its runtime arguments preserve the desktop/mobile contract;
+  the shared channel backend itself lives in `lib/` and is also used by the CLI.
 - Once the worker is in-project it resolves against **this** `package.json`, not the
   package's — so Node builtins it uses need an `imports` entry (see AGENTS.md
   contracts). A missing entry only fails in a packaged build.
@@ -119,8 +119,9 @@ The code is small — read it for the wiring; below are only the non-obvious fac
   a crashed worker.
 - Per-platform storage dir is chosen in `getWorker()` (dev:
   `<tmpdir>/pear/Pear2Pear`). Inside: `pear-runtime/corestore`,
-  `pear-runtime/next/<length>.<fork>/` (wiped on every updates-enabled launch),
-  `app-storage/` (suggested `pear.storage` for app data).
+  `pear-runtime/next/<length>.<fork>/` for downloaded updates (cleared on each
+  updates-enabled launch). The channel library, channel cores and readiness
+  reports use the worker's Corestore; this app does not create `app-storage/`.
 - **A stall is usually the network, not the code, and the two look identical.** An
   update that never arrives, or a peer that never connects, most often means this
   machine is unreachable: `pear seed <link> --json` prints `firewalled` and
