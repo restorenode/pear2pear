@@ -39,6 +39,23 @@ async function main() {
     'publishing a name again replaces that file and says so'
   )
   assert((await teacher.feed.list())[0].title === 'Workshop 1', 'teacher sees its channel')
+  // The name lookup before writing is slow on purpose, so the file fails to open first
+  // (as it did in the packaged worker).
+  const drive = teacher.feed.channels.get(key).drive
+  const lookup = drive.entry
+  drive.entry = async (...args) => {
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    return lookup.apply(drive, args)
+  }
+  const missing = path.join(ROOT, 'missing.bin')
+  const refused = await teacher.feed
+    .publishStream(key, 'missing.bin', fs.createReadStream(missing))
+    .then(
+      () => null,
+      (err) => err
+    )
+  drive.entry = lookup
+  assert(refused && refused.code === 'ENOENT', 'a missing file is an error, not a crash')
 
   // 1. subscribe
   let student = await startPeer('student', bootstrap)
