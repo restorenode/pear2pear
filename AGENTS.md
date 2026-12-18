@@ -36,6 +36,7 @@ npm run package                      # → out/Pear2Pear-<platform>-<arch>/
 npm run make                         # → installers in out/make/
 npm test                             # lib/feed.js end to end (Bare, local testnet) + lib/progress.js
 npm run spike                        # Pear2Pear 3-peer replication check (Bare, local testnet; -- --public for real DHT)
+npm run test:hypercore -- <versions>  # lib/progress.js against other Hypercore versions (before bumping the pin)
 npm run e2e                          # reliability: 1 GiB streaming, kill/resume, reconnect, progress accuracy, offline (Node runs Bare peers)
 ```
 
@@ -56,9 +57,14 @@ well-formed key committed.
 - Feed protocol `pear2pear:` + JSON (`{id, cmd, args}` → `{id, ok, result|error}`, plus
   `{event}` pushes): `renderer/app.js` ↔ the `commands` table in `workers/main.js`;
   the `sync` values (`published|waiting|syncing|ready|error`) ↔ `SYNC` in the renderer;
-  the progress fields (`bytes: {local, total}` and `rate` per channel, `bytes` per file)
-  ↔ `percent()`/`transfer()`/`availability()` in the renderer, which treats them as
-  optional
+  the progress fields (`bytes: {local, total, estimated}`, `blocks: {local, total}` and
+  `rate` per channel; `bytes`, `estimated`, `blocks` per file) ↔ `progressOf()`/
+  `transfer()`/`availability()` in the renderer, which treats them as optional.
+  Blocks are measured; partial-file bytes are estimates and must be shown as such
+- `package.json#overrides.hypercore` (exact pin) ↔ `lib/progress.js`, which reads
+  Hypercore internals no semver range protects. Before bumping it, run
+  `npm run test:hypercore -- <versions>`; `npm test` fails if the installed version
+  isn't the pinned one
 - Channel icon keys: `ICONS` in `lib/channel.js` ↔ `CHANNEL_ICONS` in
   `renderer/lib/icons.js`. The key is stored in each channel's `/channel.json`, which
   subscribers replicate, so renaming a key changes published channels (unknown keys

@@ -16,6 +16,12 @@ const BLOCK = 1000 // bytes per block in this test
 main().catch((err) => fail(err.stack || err.message))
 
 async function main() {
+  // lib/progress.js reads Hypercore internals, so the version is pinned
+  // (package.json#overrides) and checked here; see npm run test:hypercore.
+  const pinned = require('../package.json').overrides.hypercore
+  const installed = require('hypercore/package.json').version
+  assert(installed === pinned, 'hypercore ' + installed + ' is the pinned version')
+
   const writerStore = new Corestore(path.join(ROOT, 'writer'))
   const readerStore = new Corestore(path.join(ROOT, 'reader'))
   const writer = writerStore.get({ name: 'blobs' })
@@ -59,6 +65,7 @@ async function main() {
     partA.bytes === Math.floor((fileA.byteLength * 40) / 100),
     'bytes follow the stored blocks'
   )
+  assert(partA.estimated === true, 'bytes of a partly stored file are flagged as an estimate')
   assert(measured(fileB).blocks === 50, 'a downloaded run is counted exactly (50 of 200)')
   assert(progress.rate() > 0, 'speed comes from blocks that arrived')
 
@@ -85,6 +92,7 @@ async function main() {
     'a complete file reports its exact size'
   )
   assert(measured(fileB).local && measured(fileB).bytes === fileB.byteLength, 'file B complete')
+  assert(!measured(fileA).estimated && !measured(fileB).estimated, 'complete files are exact')
 
   progress.detach()
   clearTimeout(timer)

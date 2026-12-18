@@ -77,14 +77,22 @@ function localCount(c) {
   const local = c.files.filter((f) => f.local).length
   const text = local + ' of ' + total + plural(total, ' file', ' files')
   if (c.complete || !c.bytes || c.bytes.local === 0) return text
-  return text + ' · ' + percent(c.bytes.local, c.bytes.total) + '%'
+  return text + ' · ' + progressOf(c) + '%'
 }
 
-// Download progress comes from the worker's byte counts (blocks stored and verified
-// on this device), never from peer counts. Only a complete file shows 100%.
+// Download progress comes from the worker: blocks stored and verified on this device
+// (measured), never peer counts. Percentages use blocks; byte amounts of partly
+// downloaded files are estimates and say so ("About"). Only complete shows 100%.
 function percent(local, total) {
   if (!total || local >= total) return 100
   return Math.min(99, Math.floor((local * 100) / total))
+}
+
+// item: a channel (bytes = { local, total }) or a file (bytes = number, size).
+function progressOf(item) {
+  if (item.blocks) return percent(item.blocks.local, item.blocks.total)
+  if (typeof item.bytes === 'number') return percent(item.bytes, item.size)
+  return percent(item.bytes.local, item.bytes.total)
 }
 
 function meter(value) {
@@ -875,9 +883,10 @@ function channelHead(c) {
 // Subscriber download summary: how much is here, how fast it arrives, time left.
 function transfer(c) {
   if (c.role === 'publisher' || c.complete || !c.bytes || c.bytes.total === 0) return null
-  const { local, total } = c.bytes
-  const value = percent(local, total)
-  const amount = formatSize(local) + ' of ' + formatSize(total) + ' on this device'
+  const { local, total, estimated } = c.bytes
+  const value = progressOf(c)
+  const amount =
+    (estimated ? 'About ' : '') + formatSize(local) + ' of ' + formatSize(total) + ' on this device'
   let detail
   if (c.rate > 0) detail = formatSize(c.rate) + '/s · ' + timeLeft((total - local) / c.rate)
   else if (c.peers === 0) detail = 'Paused until a peer is reachable'
@@ -1054,7 +1063,8 @@ function fileTable(c) {
 // waiting for a peer. A file partly here adds its percentage and a meter.
 function availability(c, file) {
   if (file.local) return { mark: 'filled', text: 'On this device', value: null }
-  const value = file.bytes > 0 ? percent(file.bytes, file.size) : null
+  const started = file.blocks ? file.blocks.local > 0 : file.bytes > 0
+  const value = started ? progressOf(file) : null
   if (c.peers === 0) {
     const text = value === null ? 'Waiting for a peer' : value + '%, waiting for a peer'
     return { mark: 'dashed', text, value }

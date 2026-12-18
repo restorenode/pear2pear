@@ -50,8 +50,11 @@ async function main() {
   assert(
     got.bytes.total === 10 + 1024 * 1024 &&
       got.bytes.local === got.bytes.total &&
-      got.files.every((f) => f.bytes === f.size),
-    'student progress counts every byte'
+      got.files.every((f) => f.bytes === f.size && !f.estimated) &&
+      !got.bytes.estimated &&
+      got.blocks.local === got.blocks.total &&
+      got.blocks.total > 0,
+    'student progress counts every byte and block, exactly'
   )
 
   // save a copy to disk

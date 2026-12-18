@@ -37,13 +37,20 @@ The code is small — read it for the wiring; below are only the non-obvious fac
   otherwise only transitive and the packaged app's prune can drop it. `lib/` stays
   builtin-free (it takes streams), so fs lives in `workers/main.js` only.
 - Download progress (`lib/progress.js`) counts a file's stored blocks with Hypercore's
-  internal `core.core.bitfield.countSet()`, guarded the way `core.has()` guards it
-  (`core.state.isDefault()`), with a public `core.has()` fallback. `npm test` asserts
-  the internal path still exists and that both agree, so a Hypercore upgrade that
-  moves it fails loudly instead of slowing down. Hyperblobs stores each written chunk
-  as one block (not fixed 64 KiB), so mid-file bytes are proportional to blocks;
-  complete files are exact. The worker pushes state every second while a channel
-  downloads, every two otherwise.
+  **internal** `core.core.bitfield.countSet()` (not public API), guarded the way
+  `core.has()` guards it (`core.state.isDefault()`), with a public `core.has()`
+  fallback that is correct but slower. To keep that safe:
+  - Hypercore is pinned exactly in `package.json#overrides` (one copy for corestore
+    and hyperdrive). `test/progress.js` fails if the installed version differs, if
+    the internal path is gone, or if it disagrees with `core.has()`.
+  - `npm run test:hypercore -- 11.40.4 11.42.3` reinstalls each version in a temp dir
+    and runs the progress test. Verified 2026-12-18: 11.37.1, 11.38.0, 11.39.6,
+    11.40.4 (pinned), 11.41.4, 11.42.3.
+- Blocks are measured, bytes of a partly stored file are not: Hyperblobs stores each
+  written chunk as one block (not fixed 64 KiB), so mid-file bytes are an estimate
+  proportional to blocks, flagged `estimated: true`. Percentages use blocks; the UI
+  prefixes estimated byte amounts with "About". Complete files report exact sizes.
+  The worker pushes state every second while a channel downloads, every two otherwise.
 - The window draws its own 48 px top bar: macOS `hiddenInset` (traffic lights inset
   at 18,16), Windows `titleBarOverlay` (colors follow `nativeTheme`), Linux keeps the
   native frame. `renderer/index.html` sets a CSP allowing only local scripts, styles
