@@ -94,7 +94,11 @@ for the exact commands and flags for your installed Pear CLI.
    its `preMake` hook rewrites the MSIX manifest version in the source tree.
 4. **Build and stage.** On a release machine, run `pear build` with the packaged
    artifacts and `package.json`, placing the deployment directory **outside** the
-   repository. Inspect `pear stage --dry-run <stage-link> <deployment-dir>` before
+   repository. Check that its root `package.json` has no `bin` field unless the
+   deployment also contains the corresponding executable under each
+   `by-arch/<platform>/app/` directory. The Pear2Pear CLI is packaged separately
+   with `npm run pack:cli`; the desktop deployment contains `Pear2Pear.app`.
+   Inspect `pear stage --dry-run <stage-link> <deployment-dir>` before
    `pear stage <stage-link> <deployment-dir>`. Keep a reachable `pear seed` process
    serving the staged link and test `pear install <stage-link>` plus an OTA update
    on another machine.

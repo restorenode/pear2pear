@@ -267,6 +267,11 @@ pear build --package apps/<v>/Pear2Pear.app/Contents/Resources/app/package.json 
   --darwin-arm64-app apps/<v>/Pear2Pear.app --target deploy-<v>
 ```
 
+Check that each deployment's root `package.json` has no `bin` field and that
+`by-arch/darwin-arm64/app/Pear2Pear.app` exists. A `bin` field makes `pear install`
+require a separate executable in that directory; the CLI is distributed through
+its own npm package, not this desktop deployment.
+
 Only this Mac can write to `S`: `pear touch` keeps its key in this account's Pear
 storage.
 
