@@ -37,3 +37,13 @@
   local hypercore writes, so they succeed even when no peer can reach the machine —
   the seeder then reports `firewalled: true` with `upload.totalBytes: 0` forever and
   nobody receives the release. Seed from a host with a public address or cone NAT.
+- **`pear info` / `pear dump` on a seeded link silently unannounces the seeder**
+  (Pear CLI 3.8.1). Every `pear` command in a user account shares that account's
+  sidecar and its one hyperswarm. `info`, `dump`, `install` and `seed` each join the
+  drive's topic through a sidecar `Replicator`. When one of them ends, it calls
+  `swarm.leave(discoveryKey)`, and hyperswarm's `leave` destroys the topic's
+  whole discovery, including the seeder's join. The seeder keeps printing healthy
+  `stats` (synced, DHT online, `peers: 0`), but a DHT lookup finds no announcer,
+  so `pear install` and OTA checks hang until `ERR_NETWORK_TIMEOUT`. `pear stage`
+  and `pear build` don't join the swarm and are safe. Fix: restart `pear seed`.
+  Check that a seeder is findable from another peer, not from its own output.

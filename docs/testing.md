@@ -318,6 +318,14 @@ The app checks for updates right after it starts. After its first minute it wait
 a random delay of up to an hour, so in R11 open the app after staging 1.0.1, not
 before.
 
+While the seeder runs, don't run `pear info` or `pear dump` on `S` in the host
+account. Every `pear` command in an account shares one Pear sidecar, and when one
+of those commands ends, the sidecar stops announcing `S` for the seeder too. The
+seeder's `stats` still look healthy, but nobody can find it: `pear install` and the
+update check end in `ERR_NETWORK_TIMEOUT`, however long the timeout. Restart
+`pear seed` to announce again. `pear stage` and `pear build` are safe. This
+happened on 2026-12-18 (Pear CLI 3.8.1); see `agent_docs/releases.md`.
+
 ### Clean up
 
 Stop the seeder with Ctrl+C. In the clean environment, quit Pear2Pear and delete

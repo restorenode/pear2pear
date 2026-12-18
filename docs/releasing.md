@@ -88,7 +88,10 @@ SPDX value, say `Apache-2.0`. The CLI package contains only Pear2Pear's own code
    give the commands.
 7. **Keep it seeded.** Updates spread peer to peer, but at least one seeder must be
    reachable when a release goes out. Seeders behind a strict firewall report
-   `firewalled: true` and may not be reachable.
+   `firewalled: true` and may not be reachable. Don't run `pear info` or
+   `pear dump` on the link from the account that is seeding it: when that command
+   ends, the shared Pear sidecar stops announcing the link, and the seeder doesn't
+   notice. If it happened, restart `pear seed`.
 
 The inherited npm publish workflow has been removed. Version tags are still a
 deliberate release action, not a step in a local test; edit the version without
