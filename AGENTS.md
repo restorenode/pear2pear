@@ -19,9 +19,10 @@ followed channels, persisted in a local Hypercore; auto-sync for subscribers), p
 extension). All are runtime-agnostic with no builtins, shared by the worker and the CLI
 (`bin/pear2pear.js`, Bare, own storage; its flags are its own, not the Electron app's). The
 worker uses the updater's corestore and swarm for channels, and does all disk I/O
-(`bare-fs`). The renderer is plain ES modules with no build step (`renderer/app.js`,
-`renderer/lib/`, `renderer/styles/tokens.css` = the design tokens, bundled OFL fonts
-in `renderer/fonts/`, logos in `renderer/brand/`); brand masters (logos, channel
+(`bare-fs`). The renderer is plain ES modules with no build step: `renderer/app.js` (entry),
+`renderer/lib/` (state, formatting, worker connection, toasts and dialogs),
+`renderer/views/` and `renderer/dialogs/`, `renderer/styles/tokens.css` = the design
+tokens, bundled OFL fonts in `renderer/fonts/`, logos in `renderer/brand/`; brand masters (logos, channel
 icons, tray icons) live in `assets/brand/`.
 
 ## Commands
@@ -58,7 +59,7 @@ well-formed key committed.
 - Specifier `'/workers/main.js'`: renderer ↔ IPC channel names
 - Pipe strings `updating`/`updated`/`pear:applyUpdate`/`pear:updateApplied`; FramedStream on both ends
 - Feed protocol `pear2pear:` + JSON (`{id, cmd, args}` → `{id, ok, result|error}`, plus
-  `{event}` pushes): `renderer/app.js` ↔ the `commands` table in `workers/main.js`;
+  `{event}` pushes): `renderer/lib/worker.js` (`request()`) ↔ the `commands` table in `workers/main.js`;
   the `sync` values (`published|waiting|syncing|ready|error`) ↔ `SYNC` in the renderer;
   the progress fields (`bytes: {local, total, estimated}`, `blocks: {local, total}` and
   `rate` per channel; `bytes`, `estimated`, `blocks` per file) ↔ `progressOf()`/
