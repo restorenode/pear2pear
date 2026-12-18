@@ -11,9 +11,36 @@ were reproduced; the others are read from the code.
 Fixed on 2026-12-18 (each with a test that fails without the fix, except S1, checked
 by driving the real main process): B1 `4c93a25`, B2 `513f2ca` (plus `7d1ed86`, a
 crash the first B2 fix introduced, caught by the packaged-worker check), S1 and the
-`startWorker` part of S3 `f6be210`, S2 `3301057`, R1 `6fc2ac4` (the CI job runs on
-the next push), the CLI save name from R5 `f6be210`. Open: X1–X3 (your decisions),
-the rest of S3, S4, R2–R5, the documentation items.
+`startWorker` part of S3 `f6be210`, S2 `3301057`, R1 `6fc2ac4`, the CLI save name
+from R5 `f6be210`.
+
+Then, also on 2026-12-18:
+
+- **S2, across identities** `e26657d`: at most 1000 reporters per channel, and the
+  log is compacted once more than half of it is outdated (`lib/report-log.js`
+  since `ddf563d`). The test uses many distinct signed identities.
+- **X1** `884acdd`: Electron 45 and Forge 8.1. Checked with `npm test`, e2e, the
+  packaged worker (17/17), a packaged launch, and UI renders that match Electron 42
+  pixel for pixel. This drops macOS 11–12, 32-bit Windows and 32-bit ARM Linux.
+- **R3** `99a95c7`: the package holds only `electron/`, `renderer/`, `workers/`,
+  `lib/`, `node_modules/`, `package.json` and `build/icon.png`.
+- **R2** `aa2707c`: `pear2pear://<key>` opens the Join dialog with the key filled
+  in (it never joins on its own). Tested in the packaged macOS app for all four
+  ways a link arrives. MSIX declares the protocol; on AppImage the link starts the
+  app without the key.
+- **R4, short of publishing** `498124c`: `npm run pack:cli` builds a separate CLI
+  package and CI installs and tests it. It stays private until the license and
+  publishing are approved.
+- **Documentation**: the code is split into modules and has a code tour
+  (`7935e9c`, `521ec21`). New guides: `docs/install.md`, `docs/cli.md` and
+  `docs/releasing.md`. The README links them all, and its second half is now
+  presented as the template's deployment manual.
+
+Open: X2 (license) and X3 (production identity), both your decisions. Also open:
+`publish.yml`, which would publish the app's source to npm on any `v*` tag (see
+`docs/releasing.md`); Electron fuses (S3); 18 dev-dependency advisories in build
+tooling (S4, none in the app); the update-scheduled notice (R5); and the manual
+cross-device tests below.
 
 ## Requirements coverage
 

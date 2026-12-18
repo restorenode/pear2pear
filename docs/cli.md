@@ -10,7 +10,7 @@ created here can be joined in the app, and the other way round.
 ## Install
 
 `pear2pear` runs on [Bare](https://github.com/holepunchto/bare), Holepunch's small
-JavaScript runtime. Install both with npm (Node.js 20 or later):
+JavaScript runtime. Install both with npm:
 
 ```sh
 npm install --global bare

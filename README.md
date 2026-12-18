@@ -18,6 +18,9 @@ off by default. The publisher then sees who has everything, who is still syncing
 the last report from anyone offline. What a subscriber's app reports is kept apart
 from what Pear2Pear can confirm on their device over the connection.
 
+To install the app, see [docs/install.md](docs/install.md). To work on it (Node.js
+22.13 or later):
+
 ```sh
 npm install
 npm start          # run the app (add -- --storage <dir> for a second instance)
@@ -27,9 +30,19 @@ npm run spike      # three-peer replication check
 npm run e2e        # reliability: large files, crashes, reconnection, offline access
 ```
 
-To test across devices and networks, or to try an over-the-air update, follow
-[docs/testing.md](docs/testing.md). To find your way around the code, start with
-[docs/code-tour.md](docs/code-tour.md).
+### Documentation
+
+| Guide                                  | For                                                             |
+| -------------------------------------- | --------------------------------------------------------------- |
+| [docs/install.md](docs/install.md)     | People installing and using the app                             |
+| [docs/cli.md](docs/cli.md)             | The command line: servers, scripts, seeding                     |
+| [docs/code-tour.md](docs/code-tour.md) | Finding your way around the code                                |
+| [docs/testing.md](docs/testing.md)     | Testing across devices and networks, and over-the-air updates   |
+| [docs/releasing.md](docs/releasing.md) | Shipping a release, and what's still to decide before the first |
+| [docs/audit.md](docs/audit.md)         | The pre-release audit and what has been fixed since             |
+| [AGENTS.md](AGENTS.md)                 | Contracts between the parts, for maintainers and coding agents  |
+
+The license and the first production release are still pending.
 
 ### Command line
 
@@ -53,9 +66,11 @@ guide is [docs/cli.md](docs/cli.md). `npm run pack:cli` builds the CLI as its ow
 npm package in `out/cli/` (not published yet).
 
 > Pear2Pear is built on Holepunch's
-> [hello-pear-electron](https://github.com/holepunchto/hello-pear-electron) template.
-> The template's git history is preserved in this repository, and its documentation
-> follows below.
+> [hello-pear-electron](https://github.com/holepunchto/hello-pear-electron) template,
+> and its git history is preserved here. The rest of this README is the template's
+> manual: it applies to Pear2Pear as is, for builds, storage, over-the-air updates,
+> peer-to-peer deployment, signing and store submissions. Where it says `<name>`,
+> read `Pear2Pear`.
 
 ---
 
