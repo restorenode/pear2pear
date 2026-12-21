@@ -59,14 +59,18 @@ export function buildWelcome() {
         { class: 'points' },
         point(
           'filled',
-          'Arrives from peers',
-          'Files come directly from people sharing the channel.'
+          'Shared by peers',
+          'Receive files directly from people sharing the channel.'
         ),
-        point('filled', 'Stays with you', 'What you download is kept on this computer.'),
+        point(
+          'filled',
+          'Stays with you',
+          "Your downloaded files stay on your device, even when you're offline."
+        ),
         point(
           'half',
-          'Keeps spreading',
-          'You pass files on, even if the publisher is away, while a peer with them is reachable.'
+          'Sharing continues',
+          'Help distribute files to others, even when the original publisher is offline.'
         )
       )
     ),
