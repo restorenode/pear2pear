@@ -29,7 +29,15 @@ export function request(cmd, args) {
   const id = nextId++
   return new Promise((resolve, reject) => {
     pending.set(id, { resolve, reject })
-    bridge.writeWorkerIPC(MAIN_WORKER, FEED_PREFIX + JSON.stringify({ id, cmd, args }))
+    Promise.resolve()
+      .then(() =>
+        bridge.writeWorkerIPC(MAIN_WORKER, FEED_PREFIX + JSON.stringify({ id, cmd, args }))
+      )
+      .catch((err) => {
+        if (!pending.has(id)) return
+        pending.delete(id)
+        reject(err)
+      })
   })
 }
 

@@ -167,14 +167,6 @@ async function createWindow() {
   win.webContents.on('will-navigate', (evt) => evt.preventDefault())
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
 
-  const devServerUrl = process.env.PEAR_DEV_SERVER_URL
-
-  if (devServerUrl) {
-    await win.loadURL(devServerUrl)
-    win.webContents.openDevTools()
-    return
-  }
-
   await win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'))
 }
 
