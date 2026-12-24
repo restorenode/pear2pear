@@ -1045,10 +1045,14 @@ td.actions {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: safe center;
   text-align: center;
   gap: 18px;
   padding: 0 32px;
+}
+
+.welcome .hero > * {
+  flex-shrink: 0;
 }
 
 .welcome h1 {
